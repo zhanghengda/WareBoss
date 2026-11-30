@@ -1,5 +1,13 @@
-import { createLocalApi } from './local-store.js?v=20261105.40';
-import { createMonthlyReport, parseMonthlyReport } from './excel-template.js?v=20261105.40';
+import { createLocalApi } from './local-store.js?v=20261105.46';
+
+let excelTemplatePromise;
+function loadExcelTemplate() {
+  if (!excelTemplatePromise) excelTemplatePromise = import('./excel-template.js?v=20261130.47').catch(error => {
+    excelTemplatePromise = null;
+    throw error;
+  });
+  return excelTemplatePromise;
+}
 
 const ACCOUNTS = Object.fromEntries(['001', '002', '003', '004', '005'].map(id => [id, { password: '123456', name: `仓库管理员 ${id}` }]));
 const SESSION_KEY = 'wareboss-local-account';
@@ -36,6 +44,13 @@ function injectStyle() {
   style.textContent += '.wb-product-compact-table{width:100%!important;min-width:0!important;table-layout:fixed}.wb-product-compact-table th,.wb-product-compact-table td{overflow:hidden;text-overflow:ellipsis}@media(max-width:640px){.wb-product-compact-table{font-size:11px}.wb-product-compact-table th,.wb-product-compact-table td{padding:9px 4px!important;white-space:nowrap}.wb-product-compact-table th:nth-child(1){width:16%}.wb-product-compact-table th:nth-child(2){width:42%}.wb-product-compact-table th:nth-child(3){width:23%}.wb-product-compact-table th:nth-child(4){width:19%}.wb-product-compact-table td:nth-child(2) small{display:none}.wb-product-compact-table td b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wb-product-compact-table .wb-product-actions{justify-content:flex-start;gap:6px;margin:7px 0 0;white-space:nowrap}.wb-product-compact-table .wb-product-actions button{padding:5px 8px;font-size:11px}}';
   style.textContent += '@media(max-width:640px){.wb-batch-out .wb-batch-row{grid-template-columns:minmax(0,1fr) 66px 34px!important;gap:8px}.wb-batch-out .wb-batch-row .series{grid-column:1 / -1!important;grid-row:1}.wb-batch-out .wb-batch-row .product-picker{grid-column:1!important;grid-row:2}.wb-batch-out .wb-batch-row .quantity{grid-column:2!important;grid-row:2}.wb-batch-out .wb-batch-row .remove{grid-column:3!important;grid-row:2}.wb-batch-out .wb-batch-row .note{display:none}}';
   style.textContent += '.wb-batch-row{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr) 36px!important}.wb-batch-row .product-picker{display:block!important;grid-column:auto!important}.wb-batch-row-actions{display:flex;gap:9px;margin-top:11px}.wb-batch-row-actions button{border:1px dashed #82b9b1;border-radius:8px;background:#f3fbf9;color:#167869;padding:9px 11px;font:700 13px inherit;cursor:pointer}.wb-batch-row-actions .wb-add-model{border-color:#b9aee8;background:#f5f2ff;color:#6b55bb}.wb-batch-dialog .wb-batch-items>h3{margin-bottom:11px}@media(max-width:640px){.wb-batch-dialog{width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:20px 18px}.wb-batch-row{grid-template-columns:minmax(0,1fr) 66px 34px!important;gap:8px}.wb-batch-row .product-picker{grid-column:1!important;grid-row:1}.wb-batch-row .quantity{grid-column:2!important;grid-row:1}.wb-batch-row .remove{grid-column:3!important;grid-row:1}.wb-batch-row .note{display:none}.wb-batch-row-actions{margin:12px 0 2px}.wb-batch-row-actions button{flex:1;padding:10px 7px;font-size:12px}}';
+  style.textContent += '.wb-batch-dialog.wb-batch-in .wb-batch-row,.wb-batch-dialog.wb-batch-out .wb-batch-row{grid-template-columns:minmax(0,1fr) 68px 84px 84px 34px!important}.wb-batch-row .weight,.wb-batch-row .volume{font-size:12px;padding:8px!important}.wb-product-measurements{display:block!important;color:#667d83;font-size:10px;line-height:1.35;white-space:normal}.wb-product-measurements:empty{display:none!important}@media(max-width:640px){.wb-batch-dialog.wb-batch-in .wb-batch-row,.wb-batch-dialog.wb-batch-out .wb-batch-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 62px 30px!important;gap:7px}.wb-batch-dialog.wb-batch-in .wb-batch-row .product-picker,.wb-batch-dialog.wb-batch-out .wb-batch-row .product-picker{grid-column:1/-1!important;grid-row:1!important}.wb-batch-dialog.wb-batch-in .wb-batch-row .weight,.wb-batch-dialog.wb-batch-out .wb-batch-row .weight{grid-column:1!important;grid-row:2!important}.wb-batch-dialog.wb-batch-in .wb-batch-row .volume,.wb-batch-dialog.wb-batch-out .wb-batch-row .volume{grid-column:2!important;grid-row:2!important}.wb-batch-dialog.wb-batch-in .wb-batch-row .quantity,.wb-batch-dialog.wb-batch-out .wb-batch-row .quantity{grid-column:3!important;grid-row:2!important}.wb-batch-dialog.wb-batch-in .wb-batch-row .remove,.wb-batch-dialog.wb-batch-out .wb-batch-row .remove{grid-column:4!important;grid-row:2!important}.wb-batch-dialog .wb-batch-row .note{display:none!important}}';
+  style.textContent += '.wb-movement-measurements{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wb-movement-measurements label{display:grid;gap:6px;color:#38545d;font-size:13px;font-weight:700}.wb-movement-measurements input{box-sizing:border-box;width:100%;border:1px solid #cbdadd;border-radius:8px;padding:9px;background:#fff;color:#203d46;font:inherit}@media(max-width:640px){.wb-movement-measurements{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.wb-movement-measurements label{font-size:12px}}';
+  style.textContent += '.wb-batch-row{display:grid;grid-template-columns:minmax(0,1fr) 38px;grid-template-areas:"product remove" "values values" "note note";gap:10px;padding:11px;margin-top:10px;border:1px solid #e0ebeb;border-radius:11px;background:#fbfdfd;align-items:center}.wb-batch-row .product-picker{grid-area:product;display:block;min-width:0}.wb-batch-row .product-picker select{box-sizing:border-box;width:100%;min-width:0;min-height:42px}.wb-batch-row .remove{grid-area:remove;width:36px;height:36px;justify-self:end}.wb-batch-values{grid-area:values;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.wb-batch-row .wb-batch-field{display:grid;min-width:0;gap:5px;margin:0!important;color:#38545d;font-size:12px!important;font-weight:700}.wb-batch-field>span{display:flex;align-items:center;justify-content:space-between;gap:3px;white-space:nowrap}.wb-batch-field small{color:#7d9095;font-size:10px;font-weight:500}.wb-batch-row .wb-batch-field input{box-sizing:border-box;width:100%;min-width:0;height:40px;padding:8px;border:1px solid #cbdadd;border-radius:8px;background:#fff;color:#203d46;font:inherit}.wb-batch-row .wb-batch-field.quantity-field input{text-align:center;font-size:16px;font-weight:700}.wb-batch-row>.note{grid-area:note;box-sizing:border-box;width:100%;min-width:0}.wb-batch-dialog .wb-batch-row .note{display:block}@media(max-width:640px){.wb-batch-dialog .wb-batch-row{grid-template-columns:minmax(0,1fr) 34px;gap:9px;padding:10px}.wb-batch-values{gap:7px}.wb-batch-row .wb-batch-field{font-size:11px!important}.wb-batch-row .wb-batch-field input{height:42px;padding:7px 5px;font-size:14px}.wb-batch-dialog .wb-batch-row .note{display:none}}';
+  style.textContent += '@media(max-width:360px){.wb-batch-values{grid-template-columns:repeat(2,minmax(0,1fr))}.wb-batch-row .wb-batch-field{font-size:11px!important}}';
+  style.textContent += '.wb-batch-dialog.wb-batch-in .wb-batch-row,.wb-batch-dialog.wb-batch-out .wb-batch-row{grid-template-columns:minmax(0,1fr) 38px!important}.wb-batch-dialog.wb-batch-in .wb-batch-row .product-picker,.wb-batch-dialog.wb-batch-out .wb-batch-row .product-picker{grid-area:product!important}.wb-batch-dialog.wb-batch-in .wb-batch-row .remove,.wb-batch-dialog.wb-batch-out .wb-batch-row .remove{grid-area:remove!important}.wb-batch-dialog.wb-batch-in .wb-batch-row .wb-batch-values,.wb-batch-dialog.wb-batch-out .wb-batch-row .wb-batch-values{grid-area:values!important}.wb-batch-dialog.wb-batch-in .wb-batch-row>.note,.wb-batch-dialog.wb-batch-out .wb-batch-row>.note{grid-area:note!important}.wb-batch-dialog.wb-batch-in .wb-batch-row .wb-batch-field .quantity,.wb-batch-dialog.wb-batch-out .wb-batch-row .wb-batch-field .quantity,.wb-batch-dialog.wb-batch-in .wb-batch-row .wb-batch-field .weight,.wb-batch-dialog.wb-batch-out .wb-batch-row .wb-batch-field .weight,.wb-batch-dialog.wb-batch-in .wb-batch-row .wb-batch-field .volume,.wb-batch-dialog.wb-batch-out .wb-batch-row .wb-batch-field .volume{grid-column:auto!important;grid-row:auto!important}@media(max-width:640px){.wb-batch-dialog.wb-batch-in .wb-batch-row,.wb-batch-dialog.wb-batch-out .wb-batch-row{grid-template-columns:minmax(0,1fr) 34px!important}}';
+  style.textContent += '.wb-batch-row .quantity{box-sizing:border-box;text-align:center!important;font-size:16px;font-weight:700;padding-left:4px!important;padding-right:4px!important}';
+  style.textContent += '.wb-preview-total td,.wb-flow-report-total td{background:#edf6f5;color:#244851;font-weight:800}.wb-flow-report-total td{border-top:1px solid #bfd8d5}';
   document.head.append(style);
 }
 
@@ -100,10 +115,11 @@ async function showClearDialog() {
 }
 
 function downloadExcel(customerId = '') {
-  createLocalApi().exportState().then(backup => {
+  createLocalApi().exportState().then(async backup => {
     const customer = backup.data.customers.find(item => item.id === customerId);
     const data = customer ? { ...backup.data, customers:[customer], products:backup.data.products.filter(item => item.customerId === customer.id), movements:backup.data.movements.filter(item => item.customerId === customer.id) } : backup.data;
     if (customer && !data.products.length) throw new Error('该客户暂无库存数据可导出');
+    const { createMonthlyReport } = await loadExcelTemplate();
     const bytes = createMonthlyReport(data, { customerName:customer?.name, snapshotNote:customer ? `客户：${customer.name}` : '' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -123,16 +139,28 @@ async function showCustomerExportDialog() {
   document.body.append(overlay);
 }
 
-function downloadReportSnapshot(snapshot) {
-  const bytes = createMonthlyReport(snapshot.data, { customerName:snapshot.customerName || snapshot.data?.customers?.[0]?.name, reportDate:snapshot.reportMonth ? `${snapshot.reportMonth}-01` : snapshot.createdAt, snapshotNote:snapshot.note });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  link.download = `wareboss-${snapshot.createdAt.slice(0, 10)}-月报快照.xlsx`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+async function downloadReportSnapshot(snapshot) {
+  try {
+    const { createMonthlyReport } = await loadExcelTemplate();
+    const bytes = createMonthlyReport(snapshot.data, { customerName:snapshot.customerName || snapshot.data?.customers?.[0]?.name, reportDate:snapshot.reportMonth ? `${snapshot.reportMonth}-01` : snapshot.createdAt, snapshotNote:snapshot.note });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    link.download = `wareboss-${snapshot.createdAt.slice(0, 10)}-月报快照.xlsx`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  } catch (error) { window.alert(error.message || 'Excel 导出失败，请稍后重试。'); }
 }
 
 const textForHtml = value => String(value || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const measurementText = value => value == null || value === '' ? '' : textForHtml(String(value));
+const sumMeasurements = (items, key) => {
+  const values = items.map(item => item[key]).filter(value => value != null && String(value).trim() !== '' && Number.isFinite(Number(value))).map(Number);
+  return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+};
+const measurementTotalText = (items, key) => {
+  const total = sumMeasurements(items, key);
+  return total == null ? '' : textForHtml(new Intl.NumberFormat('zh-CN', { maximumFractionDigits:6 }).format(total));
+};
 function reportRows(snapshot) {
   const products = [...(snapshot.data?.products || [])].sort((left, right) => `${left.category || ''}\u0000${left.sku || ''}`.localeCompare(`${right.category || ''}\u0000${right.sku || ''}`, 'zh-CN'));
   const movements = snapshot.data?.movements || [];
@@ -155,6 +183,47 @@ function showReportPreview(snapshot) {
   const overlay = document.createElement('div');
   overlay.className = 'wb-clear-overlay';
   overlay.innerHTML = `<section class="wb-report-preview" role="dialog" aria-modal="true"><header class="wb-preview-head"><div><h2>月报在线查看</h2><p>${new Date(snapshot.createdAt).toLocaleString('zh-CN', { hour12:false })} · 快照编号 ${textForHtml(snapshot.id)}</p></div><button class="wb-preview-close" type="button" aria-label="关闭">×</button></header><div class="wb-preview-body"><p class="wb-preview-note">备注：${textForHtml(snapshot.note || '未填写备注')}</p><div class="wb-preview-metrics"><div><span>商品种类</span><b>${rows.length}</b></div><div><span>入库数量</span><b>${inbound}</b></div><div><span>出库数量</span><b>${outbound}</b></div><div><span>当前结存</span><b>${stock}</b></div></div><div class="wb-preview-section"><h3>月报主表</h3><div class="table-wrap"><table class="wb-preview-table"><thead><tr><th>系列</th><th>型号</th><th>规格</th><th>期初</th><th>入库</th><th>出库</th><th>结存</th><th>备注</th></tr></thead><tbody>${rows.map(({product, opening, inbound:inQty, outbound:outQty, closing}) => `<tr><td>${textForHtml(product.category)}</td><td>${textForHtml(product.sku || product.name)}</td><td>${textForHtml(product.spec)}</td><td class="num">${opening}</td><td class="num">${inQty}</td><td class="num">${outQty}</td><td class="num">${closing}</td><td class="note">${textForHtml(product.remark || '—')}</td></tr>`).join('')}</tbody></table></div></div><div class="wb-preview-section"><h3>出入库明细</h3><div class="table-wrap"><table class="wb-preview-table"><thead><tr><th>时间</th><th>类型</th><th>商品</th><th>数量</th><th>往来单位</th><th>经办人</th><th>备注</th></tr></thead><tbody>${movements.map(item => `<tr><td>${textForHtml(item.createdAt)}</td><td>${item.type === 'in' ? '入库' : '出库'}</td><td>${textForHtml(item.productName)}</td><td class="num">${Number(item.quantity || 0)}</td><td>${textForHtml(item.partner)}</td><td>${textForHtml(item.operator)}</td><td class="note">${textForHtml(item.note || '—')}</td></tr>`).join('') || '<tr><td colspan="7">暂无出入库明细</td></tr>'}</tbody></table></div></div><div class="wb-preview-actions"><button class="secondary close" type="button">关闭</button><button class="primary export" type="button">导出 Excel</button></div></div></section>`;
+  const reportTables = overlay.querySelectorAll('.wb-preview-table');
+  const stockTable = reportTables[0];
+  if (stockTable) {
+    const headerCells = stockTable.querySelectorAll('thead th');
+    const remarkHeader = headerCells[headerCells.length - 1];
+    ['重量 kg', '体积 m³'].forEach(title => { const th = document.createElement('th'); th.textContent = title; remarkHeader.before(th); });
+    stockTable.querySelectorAll('tbody tr').forEach((row, index) => {
+      const product = rows[index]?.product;
+      if (!product) return;
+      const weight = document.createElement('td'); weight.textContent = product.weight ?? '';
+      const volume = document.createElement('td'); volume.textContent = product.volume ?? '';
+      row.cells[row.cells.length - 1]?.before(weight, volume);
+    });
+    const productRows = rows.map(row => row.product);
+    const totalRow = document.createElement('tr');
+    totalRow.className = 'wb-preview-total';
+    totalRow.innerHTML = `<td colspan="3">合计</td><td class="num">${rows.reduce((sum, row) => sum + row.opening, 0)}</td><td class="num">${inbound}</td><td class="num">${outbound}</td><td class="num">${stock}</td><td class="num">${measurementTotalText(productRows, 'weight')}</td><td class="num">${measurementTotalText(productRows, 'volume')}</td><td></td>`;
+    stockTable.tBodies[0]?.append(totalRow);
+  }
+  const detailTable = reportTables[1];
+  if (detailTable) {
+    const quantityHeader = detailTable.querySelectorAll('thead th')[3];
+    const weightHeader = document.createElement('th'); weightHeader.textContent = '重量 kg';
+    const volumeHeader = document.createElement('th'); volumeHeader.textContent = '体积 m³';
+    quantityHeader?.after(weightHeader, volumeHeader);
+    detailTable.querySelectorAll('tbody tr').forEach((row, index) => {
+      const movement = movements[index];
+      if (!movement) return;
+      const weight = document.createElement('td'); weight.textContent = movement.weight ?? '';
+      const volume = document.createElement('td'); volume.textContent = movement.volume ?? '';
+      row.cells[3]?.after(weight, volume);
+    });
+    detailTable.querySelector('tbody td[colspan]')?.setAttribute('colspan', '9');
+    for (const [type, title] of [['in','入库合计'], ['out','出库合计']]) {
+      const items = movements.filter(item => item.type === type);
+      const totalRow = document.createElement('tr');
+      totalRow.className = 'wb-preview-total';
+      totalRow.innerHTML = `<td colspan="3">${title}</td><td class="num">${items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)}</td><td class="num">${measurementTotalText(items, 'weight')}</td><td class="num">${measurementTotalText(items, 'volume')}</td><td colspan="3"></td>`;
+      detailTable.tBodies[0]?.append(totalRow);
+    }
+  }
   const close = () => overlay.remove();
   overlay.querySelector('.wb-preview-close').addEventListener('click', close);
   overlay.querySelector('.close').addEventListener('click', close);
@@ -353,7 +422,7 @@ function chooseInitializationFile(fixedCustomer = null) {
     const file = input.files?.[0];
     input.remove();
     if (!file) return;
-    try { await showExcelImportDialog(parseMonthlyReport(await file.arrayBuffer()), fixedCustomer); } catch (error) { window.alert(error.message || 'Excel 模板解析失败。'); }
+    try { const { parseMonthlyReport } = await loadExcelTemplate(); await showExcelImportDialog(parseMonthlyReport(await file.arrayBuffer()), fixedCustomer); } catch (error) { window.alert(error.message || 'Excel 模板解析失败。'); }
   }, { once:true });
   input.click();
 }
@@ -452,7 +521,7 @@ function installExcelActions() {
     const file = fileInput.files?.[0];
     fileInput.value = '';
     if (!file) return;
-    try { await showExcelImportDialog(parseMonthlyReport(await file.arrayBuffer())); } catch (error) { window.alert(error.message || 'Excel 模板解析失败。'); }
+    try { const { parseMonthlyReport } = await loadExcelTemplate(); await showExcelImportDialog(parseMonthlyReport(await file.arrayBuffer())); } catch (error) { window.alert(error.message || 'Excel 模板解析失败。'); }
   });
   grid.prepend(card);
 }
@@ -550,7 +619,8 @@ function installHomeFlowStats() {
 function showBatchConfirm(summary, onConfirm) {
   const overlay = document.createElement('div');
   overlay.className = 'wb-clear-overlay';
-  overlay.innerHTML = `<section class="wb-clear-dialog" role="dialog" aria-modal="true"><h2>确认提交${summary.type === 'in' ? '入库' : '出库'}单？</h2><p>${textForHtml(summary.customerName)}：共 ${summary.items.length} 件商品，${summary.items.reduce((sum, item) => sum + item.quantity, 0)} 件。确认后将立即更新库存并生成流水。</p><div class="wb-clear-actions"><button class="cancel" type="button">返回修改</button><button class="confirm" type="button">确认提交</button></div></section>`;
+  const measurementSummary = summary.items.map(item => [item.weight !== '' && item.weight != null ? `重量 ${measurementText(item.weight)} kg` : '', item.volume !== '' && item.volume != null ? `体积 ${measurementText(item.volume)} m³` : ''].filter(Boolean).join('，')).filter(Boolean).join('；');
+  overlay.innerHTML = `<section class="wb-clear-dialog" role="dialog" aria-modal="true"><h2>确认提交${summary.type === 'in' ? '入库' : '出库'}单？</h2><p>${textForHtml(summary.customerName)}：共 ${summary.items.length} 行商品，数量合计 ${summary.items.reduce((sum, item) => sum + item.quantity, 0)} 件。${measurementSummary ? `<br/>${textForHtml(measurementSummary)}。` : ''}确认后将立即更新库存并生成流水。</p><div class="wb-clear-actions"><button class="cancel" type="button">返回修改</button><button class="confirm" type="button">确认提交</button></div></section>`;
   overlay.querySelector('.cancel').addEventListener('click', () => overlay.remove());
   overlay.querySelector('.confirm').addEventListener('click', async event => {
     event.currentTarget.disabled = true;
@@ -566,7 +636,7 @@ function showProductQuickMovement(product, type) {
   const title = type === 'in' ? '商品快捷入库' : '商品快捷出库';
   const partnerLabel = type === 'in' ? '供应商（可选）' : '往来说明（可选）';
   const partnerPlaceholder = type === 'in' ? '例如：华东包装材料' : '例如：客户自提';
-  overlay.innerHTML = `<form class="wb-clear-dialog wb-product-quick-dialog" role="dialog" aria-modal="true"><h2>${title}</h2><p class="wb-product-context"><b>${textForHtml(product.category || '其他')} · ${textForHtml(product.sku || product.name)}</b><br/>客户：${textForHtml(product.customerName || '未指定客户')}；当前库存：${Number(product.stock || 0)} ${textForHtml(product.unit || '件')}</p><label>本次数量<input class="quantity" type="number" min="1" value="1" required/></label><label>${partnerLabel}<input class="partner" placeholder="${partnerPlaceholder}"/></label><label>备注（可选）<input class="note" placeholder="本次${type === 'in' ? '入库' : '出库'}说明"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对确认</button></div></form>`;
+  overlay.innerHTML = `<form class="wb-clear-dialog wb-product-quick-dialog" role="dialog" aria-modal="true"><h2>${title}</h2><p class="wb-product-context"><b>${textForHtml(product.category || '其他')} · ${textForHtml(product.sku || product.name)}</b><br/>客户：${textForHtml(product.customerName || '未指定客户')}；当前库存：${Number(product.stock || 0)} ${textForHtml(product.unit || '件')}</p><label>本次数量<input class="quantity" type="number" min="1" value="1" required/></label><label>本次重量（kg，可选）<input class="weight" type="number" min="0" step="any" placeholder="留空即可"/></label><label>本次体积（m³，可选）<input class="volume" type="number" min="0" step="any" placeholder="留空即可"/></label><label>${partnerLabel}<input class="partner" placeholder="${partnerPlaceholder}"/></label><label>备注（可选）<input class="note" placeholder="本次${type === 'in' ? '入库' : '出库'}说明"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对确认</button></div></form>`;
   const form = overlay.querySelector('form');
   overlay.querySelector('.cancel').addEventListener('click', () => overlay.remove());
   form.addEventListener('submit', event => {
@@ -574,7 +644,8 @@ function showProductQuickMovement(product, type) {
     const quantity = Number(form.querySelector('.quantity').value);
     if (!Number.isFinite(quantity) || quantity <= 0) { window.alert('请输入大于 0 的数量。'); return; }
     if (type === 'out' && quantity > Number(product.stock || 0)) { window.alert('出库数量不能大于当前库存。'); return; }
-    showBatchConfirm({ type, customerName:product.customerName || '未指定客户', items:[{ productId:product.id, quantity }] }, () => createLocalApi()('/movements', { method:'POST', body:JSON.stringify({ type, customerId:product.customerId, productId:product.id, quantity, partner:form.querySelector('.partner').value.trim(), operator:'管理员', note:form.querySelector('.note').value.trim() }) }));
+    const weight = form.querySelector('.weight').value, volume = form.querySelector('.volume').value;
+    showBatchConfirm({ type, customerName:product.customerName || '未指定客户', items:[{ productId:product.id, quantity, weight, volume }] }, () => createLocalApi()('/movements', { method:'POST', body:JSON.stringify({ type, customerId:product.customerId, productId:product.id, quantity, weight, volume, partner:form.querySelector('.partner').value.trim(), operator:'管理员', note:form.querySelector('.note').value.trim() }) }));
     overlay.remove();
   });
   document.body.append(overlay);
@@ -584,7 +655,7 @@ function showNewModelDialog({ customer, products, initialSeries, onCreated }) {
   const overlay = document.createElement('div');
   overlay.className = 'wb-clear-overlay';
   const seriesList = [...new Set(products.filter(item => item.customerId === customer.id).map(item => item.category || '其他'))].sort((left, right) => left.localeCompare(right, 'zh-CN'));
-  overlay.innerHTML = `<form class="wb-clear-dialog wb-new-model-dialog" role="dialog" aria-modal="true"><h2>新增型号</h2><p>客户：<b>${textForHtml(customer.name)}</b>。新增后会归入所选系列，可立即用于本次入库或出库。</p><label>商品系列<select class="series"><option value="">请选择商品系列</option>${seriesList.map(item => `<option value="${textForHtml(item)}" ${item === initialSeries ? 'selected' : ''}>${textForHtml(item)}</option>`).join('')}<option value="__new__">＋ 新增系列</option></select></label><label class="new-series">新系列名称<input placeholder="例如：挂机、柜机、配件"/></label><label>型号名称<input class="name" required placeholder="例如：ASQG12KTCB"/></label><label>型号编码（可留空）<input class="sku" placeholder="默认与型号名称一致"/></label><label>规格（可选）<input class="spec" placeholder="例如：1*1"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：确认新增</button></div></form>`;
+  overlay.innerHTML = `<form class="wb-clear-dialog wb-new-model-dialog" role="dialog" aria-modal="true"><h2>新增型号</h2><p>客户：<b>${textForHtml(customer.name)}</b>。新增后会归入所选系列，可立即用于本次入库或出库。</p><label>商品系列<select class="series"><option value="">请选择商品系列</option>${seriesList.map(item => `<option value="${textForHtml(item)}" ${item === initialSeries ? 'selected' : ''}>${textForHtml(item)}</option>`).join('')}<option value="__new__">＋ 新增系列</option></select></label><label class="new-series">新系列名称<input placeholder="例如：挂机、柜机、配件"/></label><label>型号名称<input class="name" required placeholder="例如：ASQG12KTCB"/></label><label>型号编码（可留空）<input class="sku" placeholder="默认与型号名称一致"/></label><label>规格（可选）<input class="spec" placeholder="例如：1*1"/></label><label>重量（kg，可选）<input class="weight" type="number" min="0" step="any" placeholder="留空即可"/></label><label>体积（m³，可选）<input class="volume" type="number" min="0" step="any" placeholder="留空即可"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：确认新增</button></div></form>`;
   const form = overlay.querySelector('form');
   const series = form.querySelector('.series');
   const newSeries = form.querySelector('.new-series');
@@ -596,12 +667,13 @@ function showNewModelDialog({ customer, products, initialSeries, onCreated }) {
     const name = form.querySelector('.name').value.trim();
     const sku = form.querySelector('.sku').value.trim() || name;
     const spec = form.querySelector('.spec').value.trim();
+    const weight = form.querySelector('.weight').value, volume = form.querySelector('.volume').value;
     if (!category || !name) { window.alert('请选择或填写商品系列，并填写型号名称。'); return; }
     if (!window.confirm(`确认新增“${category} · ${name}”？`)) return;
     const button = form.querySelector('.confirm');
     button.disabled = true; button.textContent = '新增中…';
     try {
-      const created = await createLocalApi()('/products', { method:'POST', body:JSON.stringify({ customerId:customer.id, name, sku, category, spec, unit:'件', stock:0, safeStock:0, cost:0, price:0, location:'待分配' }) });
+      const created = await createLocalApi()('/products', { method:'POST', body:JSON.stringify({ customerId:customer.id, name, sku, category, spec, weight, volume, unit:'件', stock:0, safeStock:0, cost:0, price:0, location:'待分配' }) });
       overlay.remove(); onCreated(created);
     } catch (error) { window.alert(error.message || '新增型号失败，请重试。'); button.disabled = false; button.textContent = '下一步：确认新增'; }
   });
@@ -614,7 +686,7 @@ async function showBatchMovementDialog(type) {
   if (!partnerData.customers.length) { window.alert('请先在“往来单位”中新建客户，再进行出入库。'); return; }
   const overlay = document.createElement('div');
   overlay.className = 'wb-clear-overlay';
-  overlay.innerHTML = `<form class="wb-clear-dialog wb-batch-dialog wb-batch-${type}" role="dialog" aria-modal="true"><h2>${type === 'in' ? '采购入库（支持多商品）' : '销售出库（支持多商品）'}</h2><p>${type === 'in' ? '选择客户后直接选型号；需要新型号时使用下方“新增型号”。' : '默认单个型号出库；需要批量出库时可添加多个该客户已建立的型号。'}</p><label>库存归属客户<select class="customer"><option value="">请选择客户</option>${partnerData.customers.map(customer => `<option value="${textForHtml(customer.id)}">${textForHtml(customer.name)}</option>`).join('')}</select></label>${type === 'in' ? '<label>供应商（可选）<input class="partner" placeholder="例如：华东包装材料"/></label>' : '<label>往来说明（可选）<input class="partner" placeholder="例如：客户自提"/></label>'}<section class="wb-batch-items"><h3>商品明细</h3><div class="rows"></div><div class="wb-batch-row-actions"><button class="wb-add-line" type="button">＋ 添加商品</button>${type === 'in' ? '<button class="wb-add-model" type="button">＋ 新增型号</button>' : ''}</div></section><label>经办人<input class="operator" value="管理员"/></label><label>单据备注（可选）<input class="note" placeholder="整单备注"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对并确认</button></div></form>`;
+  overlay.innerHTML = `<form class="wb-clear-dialog wb-batch-dialog wb-batch-${type}" role="dialog" aria-modal="true"><h2>${type === 'in' ? '采购入库（支持多商品）' : '销售出库（支持多商品）'}</h2><p>选择客户和型号后，每行填写本次数量（件）；重量和体积填本次实际值，可留空。</p><label>库存归属客户<select class="customer"><option value="">请选择客户</option>${partnerData.customers.map(customer => `<option value="${textForHtml(customer.id)}">${textForHtml(customer.name)}</option>`).join('')}</select></label>${type === 'in' ? '<label>供应商（可选）<input class="partner" placeholder="例如：华东包装材料"/></label>' : '<label>往来说明（可选）<input class="partner" placeholder="例如：客户自提"/></label>'}<section class="wb-batch-items"><h3>商品明细</h3><div class="rows"></div><div class="wb-batch-row-actions"><button class="wb-add-line" type="button">＋ 添加商品</button>${type === 'in' ? '<button class="wb-add-model" type="button">＋ 新增型号</button>' : ''}</div></section><label>经办人<input class="operator" value="管理员"/></label><label>单据备注（可选）<input class="note" placeholder="整单备注"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对并确认</button></div></form>`;
   const form = overlay.querySelector('form');
   if (type === 'out') form.querySelector('h2').textContent = '销售出库（支持多商品）';
   const customer = form.querySelector('.customer');
@@ -623,7 +695,7 @@ async function showBatchMovementDialog(type) {
   const addRow = () => {
     const row = document.createElement('div');
     row.className = 'wb-batch-row';
-    row.innerHTML = `<div class="product-picker"><select class="product" required ${customer.value ? '' : 'disabled'}><option value="">${customer.value ? '请选择型号' : '请先选择客户'}</option>${customer.value ? productOptions() : ''}</select></div><input class="quantity" type="number" min="1" value="1" required/><input class="note" placeholder="本行备注（可选）"/><button class="remove" type="button" aria-label="删除本行">×</button>`;
+    row.innerHTML = `<div class="product-picker"><select class="product" required ${customer.value ? '' : 'disabled'}><option value="">${customer.value ? '请选择型号' : '请先选择客户'}</option>${customer.value ? productOptions() : ''}</select></div><button class="remove" type="button" aria-label="删除本行">×</button><div class="wb-batch-values"><label class="wb-batch-field quantity-field"><span>本次数量（件）</span><input class="quantity" type="number" min="1" value="1" required aria-label="本次数量，单位件"/></label><label class="wb-batch-field"><span>重量（kg）<small>选填</small></span><input class="weight" type="number" min="0" step="any" placeholder="可留空" aria-label="本次重量，千克，可选"/></label><label class="wb-batch-field"><span>体积（m³）<small>选填</small></span><input class="volume" type="number" min="0" step="any" placeholder="可留空" aria-label="本次体积，立方米，可选"/></label></div><input class="note" placeholder="本行备注（可选）"/>`;
     const product = row.querySelector('.product');
     row.querySelector('.remove').addEventListener('click', () => { if (rows.children.length > 1) row.remove(); });
     rows.append(row);
@@ -647,7 +719,7 @@ async function showBatchMovementDialog(type) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     const selectedCustomer = partnerData.customers.find(item => item.id === customer.value);
-    const items = [...rows.querySelectorAll('.wb-batch-row')].map(row => ({ productId:row.querySelector('.product').value, quantity:Number(row.querySelector('.quantity').value), note:row.querySelector('.note').value.trim() }));
+    const items = [...rows.querySelectorAll('.wb-batch-row')].map(row => ({ productId:row.querySelector('.product').value, quantity:Number(row.querySelector('.quantity').value), weight:row.querySelector('.weight').value, volume:row.querySelector('.volume').value, note:row.querySelector('.note').value.trim() }));
     if (!selectedCustomer) { window.alert('请选择库存归属客户。'); return; }
     if (items.some(item => !item.productId || !Number.isFinite(item.quantity) || item.quantity <= 0)) { window.alert('请完整填写每一行的商品和数量。'); return; }
     showBatchConfirm({ type, customerName:selectedCustomer.name, items }, () => api('/movements/batch', { method:'POST', body:JSON.stringify({ type, customerId:selectedCustomer.id, partner:form.querySelector('.partner').value.trim(), operator:form.querySelector('.operator').value.trim(), note:form.querySelector('label > .note').value.trim(), items }) }));
@@ -705,14 +777,15 @@ function showAlertRestockDialog(product) {
   const suggested = Math.max(1, Number(product.safeStock || 0) - Number(product.stock || 0));
   const overlay = document.createElement('div');
   overlay.className = 'wb-clear-overlay';
-  overlay.innerHTML = `<form class="wb-clear-dialog" role="dialog" aria-modal="true"><h2>预警商品快速入库</h2><p><b>${textForHtml(product.category || '其他')} · ${textForHtml(product.sku || product.name)}</b><br/>当前库存 ${Number(product.stock || 0)} ${textForHtml(product.unit || '件')}，安全库存 ${Number(product.safeStock || 0)} ${textForHtml(product.unit || '件')}。</p><label style="display:grid;gap:7px;margin-top:15px;font-weight:600;color:#38545d">本次入库数量<input class="quantity" type="number" min="1" value="${suggested}" required style="border:1px solid #cbdadd;border-radius:8px;padding:9px;font:inherit"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对确认</button></div></form>`;
+  overlay.innerHTML = `<form class="wb-clear-dialog wb-product-quick-dialog" role="dialog" aria-modal="true"><h2>预警商品快速入库</h2><p><b>${textForHtml(product.category || '其他')} · ${textForHtml(product.sku || product.name)}</b><br/>当前库存 ${Number(product.stock || 0)} ${textForHtml(product.unit || '件')}，安全库存 ${Number(product.safeStock || 0)} ${textForHtml(product.unit || '件')}。</p><label>本次入库数量<input class="quantity" type="number" min="1" value="${suggested}" required/></label><label>本次重量（kg，可选）<input class="weight" type="number" min="0" step="any" placeholder="留空即可"/></label><label>本次体积（m³，可选）<input class="volume" type="number" min="0" step="any" placeholder="留空即可"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对确认</button></div></form>`;
   const form = overlay.querySelector('form');
   overlay.querySelector('.cancel').addEventListener('click', () => overlay.remove());
   form.addEventListener('submit', event => {
     event.preventDefault();
     const quantity = Number(form.querySelector('.quantity').value);
     if (!Number.isFinite(quantity) || quantity <= 0) { window.alert('请输入大于 0 的入库数量。'); return; }
-    showBatchConfirm({ type:'in', customerName:product.customerName || '未指定客户', items:[{ productId:product.id, quantity }] }, () => createLocalApi()('/movements', { method:'POST', body:JSON.stringify({ type:'in', customerId:product.customerId, productId:product.id, quantity, partner:'库存预警补货', operator:'管理员', note:'库存预警快速入库' }) }));
+    const weight = form.querySelector('.weight').value, volume = form.querySelector('.volume').value;
+    showBatchConfirm({ type:'in', customerName:product.customerName || '未指定客户', items:[{ productId:product.id, quantity, weight, volume }] }, () => createLocalApi()('/movements', { method:'POST', body:JSON.stringify({ type:'in', customerId:product.customerId, productId:product.id, quantity, weight, volume, partner:'库存预警补货', operator:'管理员', note:'库存预警快速入库' }) }));
     overlay.remove();
   });
   document.body.append(overlay);
@@ -814,7 +887,8 @@ function installProductQuickActions() {
       if (!product) return;
       if (!row.dataset.compactProduct) {
         row.dataset.compactProduct = 'true';
-        row.innerHTML = `<td>${textForHtml(product.category || '其他')}</td><td><b>${textForHtml(product.sku || product.name)}</b><small>${textForHtml(product.spec || '无规格')}</small></td><td>${textForHtml(product.customerName || '待指定')}</td><td><b>${Number(product.stock || 0)}</b> ${textForHtml(product.unit || '件')}</td>`;
+        const metrics = [product.weight !== '' && product.weight != null ? `重量 ${measurementText(product.weight)} kg` : '', product.volume !== '' && product.volume != null ? `体积 ${measurementText(product.volume)} m³` : ''].filter(Boolean).join(' · ');
+        row.innerHTML = `<td>${textForHtml(product.category || '其他')}</td><td><b>${textForHtml(product.sku || product.name)}</b><small>${textForHtml(product.spec || '无规格')}</small><small class="wb-product-measurements">${metrics}</small></td><td>${textForHtml(product.customerName || '待指定')}</td><td><b>${Number(product.stock || 0)}</b> ${textForHtml(product.unit || '件')}</td>`;
       }
       if (row.querySelector('.wb-product-actions')) return;
       const actions = document.createElement('div');
@@ -893,22 +967,30 @@ function buildMovementReport(customerName, label, rows, products, exportData, re
   const flowProducts = products.filter(item => flowProductIds.has(item.id));
   const stock = flowProducts.reduce((sum, item) => sum + Number(item.stock || 0), 0);
   const summary = `<section class="wb-flow-report-summary"><div><span>流水笔数</span><b>${rows.length}</b></div><div><span>入库数量</span><b class="in">${inQty}</b><small>¥${inAmount.toFixed(2)}</small></div><div><span>出库数量</span><b class="out">${outQty}</b><small>¥${outAmount.toFixed(2)}</small></div><div><span>流水商品结存</span><b class="stock">${stock}</b><small>仅下表 ${flowProducts.length} 个商品</small></div></section>`;
-  const stockTable = `<section class="wb-flow-report-table wb-flow-stock-table"><h4>本次流水商品的当前库存</h4><table><thead><tr><th>系列</th><th>型号</th><th>规格</th><th>当前库存</th><th>单位</th><th>备注</th></tr></thead><tbody>${[...flowProducts].sort((left, right) => `${left.category || ''}\u0000${left.sku || left.name || ''}`.localeCompare(`${right.category || ''}\u0000${right.sku || right.name || ''}`, 'zh-CN')).map(item => `<tr><td>${textForHtml(item.category || '—')}</td><td>${textForHtml(item.sku || item.name || '—')}</td><td>${textForHtml(item.spec || '—')}</td><td class="stock">${Number(item.stock || 0)}</td><td>${textForHtml(item.unit || '件')}</td><td>${textForHtml(item.remark || '—')}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">该时间范围内暂无发生过流水的商品。</td></tr>'}</tbody></table></section>`;
-  const table = `<section class="wb-flow-report-table"><table><thead><tr><th>时间</th><th>类型</th><th>商品</th><th>数量</th><th>金额</th><th>客户 / 往来</th><th>备注</th></tr></thead><tbody>${rows.map(item => `<tr><td>${textForHtml(item.createdAt || '')}</td><td class="${item.type}">${item.type === 'in' ? '入库' : '出库'}</td><td>${textForHtml(item.productName || '')}</td><td>${item.type === 'in' ? '+' : '-'}${Number(item.quantity || 0)}</td><td>¥${Number(item.amount || 0).toFixed(2)}</td><td>${textForHtml(item.customerName || customerName || '')}<small>${textForHtml(item.partner || '')}</small></td><td>${textForHtml(item.note || '—')}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">该时间范围内暂无出入库流水。</td></tr>'}</tbody></table></section>`;
+  const sortedFlowProducts = [...flowProducts].sort((left, right) => `${left.category || ''}\u0000${left.sku || left.name || ''}`.localeCompare(`${right.category || ''}\u0000${right.sku || right.name || ''}`, 'zh-CN'));
+  const stockRows = sortedFlowProducts.map(item => `<tr><td>${textForHtml(item.category || '—')}</td><td>${textForHtml(item.sku || item.name || '—')}</td><td>${textForHtml(item.spec || '—')}</td><td class="stock">${Number(item.stock || 0)}</td><td>${measurementText(item.weight)}</td><td>${measurementText(item.volume)}</td><td>${textForHtml(item.unit || '件')}</td><td>${textForHtml(item.remark || '—')}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">该时间范围内暂无发生过流水的商品。</td></tr>';
+  const stockTotalRow = `<tr class="wb-flow-report-total"><td colspan="3">合计</td><td class="stock">${stock}</td><td>${measurementTotalText(flowProducts, 'weight')}</td><td>${measurementTotalText(flowProducts, 'volume')}</td><td colspan="2"></td></tr>`;
+  const stockTable = `<section class="wb-flow-report-table wb-flow-stock-table"><h4>本次流水商品的当前库存</h4><table><thead><tr><th>系列</th><th>型号</th><th>规格</th><th>当前库存</th><th>重量 kg</th><th>体积 m³</th><th>单位</th><th>备注</th></tr></thead><tbody>${stockRows}${stockTotalRow}</tbody></table></section>`;
+  const movementRows = rows.map(item => `<tr><td>${textForHtml(item.createdAt || '')}</td><td class="${item.type}">${item.type === 'in' ? '入库' : '出库'}</td><td>${textForHtml(item.productName || '')}</td><td>${item.type === 'in' ? '+' : '-'}${Number(item.quantity || 0)}</td><td>${measurementText(item.weight)}</td><td>${measurementText(item.volume)}</td><td>¥${Number(item.amount || 0).toFixed(2)}</td><td>${textForHtml(item.customerName || customerName || '')}<small>${textForHtml(item.partner || '')}</small></td><td>${textForHtml(item.note || '—')}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">该时间范围内暂无出入库流水。</td></tr>';
+  const movementTotalRow = (title, items) => `<tr class="wb-flow-report-total"><td colspan="3">${title}</td><td>${items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)}</td><td>${measurementTotalText(items, 'weight')}</td><td>${measurementTotalText(items, 'volume')}</td><td>¥${items.reduce((sum, item) => sum + Number(item.amount || 0), 0).toFixed(2)}</td><td colspan="2"></td></tr>`;
+  const table = `<section class="wb-flow-report-table"><table><thead><tr><th>时间</th><th>类型</th><th>商品</th><th>数量</th><th>重量 kg</th><th>体积 m³</th><th>金额</th><th>客户 / 往来</th><th>备注</th></tr></thead><tbody>${movementRows}${movementTotalRow('入库合计', inbound)}${movementTotalRow('出库合计', outbound)}</tbody></table></section>`;
   return { summary, stockTable, table, title:`出入库流水报表 · ${textForHtml(customerName || '全部客户')}`, customerName:customerName || '全部客户', label, exportData, reportDate, periodStart, periodEnd, creatorName:creatorName || '张丹阳' };
 }
-function downloadMovementReport(report) {
-  const bytes = createMonthlyReport(report.exportData, { customerName:report.customerName, creatorName:report.creatorName, periodStart:report.periodStart, periodEnd:report.periodEnd, reportDate:report.reportDate, snapshotNote:`流水报表：${report.customerName}；统计期间：${report.label}；当前库存：${report.exportData.products.reduce((sum, item) => sum + Number(item.stock || 0), 0)}` });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  link.download = `wareboss-${report.customerName.replace(/[\\/:*?"<>|]/g, '-')}-${String(report.reportDate).slice(0, 10)}-流水报表.xlsx`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+async function downloadMovementReport(report) {
+  try {
+    const { createMonthlyReport } = await loadExcelTemplate();
+    const bytes = createMonthlyReport(report.exportData, { customerName:report.customerName, creatorName:report.creatorName, periodStart:report.periodStart, periodEnd:report.periodEnd, reportDate:report.reportDate, snapshotNote:`流水报表：${report.customerName}；统计期间：${report.label}；当前库存：${report.exportData.products.reduce((sum, item) => sum + Number(item.stock || 0), 0)}` });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    link.download = `wareboss-${report.customerName.replace(/[\\/:*?"<>|]/g, '-')}-${String(report.reportDate).slice(0, 10)}-流水报表.xlsx`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  } catch (error) { window.alert(error.message || '流水报表导出失败，请稍后重试。'); }
 }
 function printMovementReport(report) {
   const popup = window.open('', '_blank');
   if (!popup) { window.alert('浏览器阻止了打印窗口，请允许弹出窗口后重试。'); return; }
-  popup.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${report.title}</title><style>body{font-family:"Microsoft YaHei",Arial,sans-serif;color:#1e3940;padding:28px}h1{margin:0;font-size:22px}p{color:#61767c;font-size:13px}.wb-flow-report-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.wb-flow-report-summary div{border:1px solid #d9e7e6;border-radius:8px;padding:12px}.wb-flow-report-summary span,.wb-flow-report-summary small{display:block;color:#71858a;font-size:12px}.wb-flow-report-summary b{display:block;margin:5px 0;font-size:21px}.in{color:#117d70}.out{color:#7a60c5}.stock{color:#22738a;font-weight:700}h4{margin:18px 0 0;padding:10px;background:#eef7f5;font-size:14px}table{border-collapse:collapse;width:100%;font-size:12px}th{background:#176d67;color:#fff;text-align:left;padding:9px}td{border-bottom:1px solid #e2eceb;padding:8px;vertical-align:top}td small{display:block;color:#7b8d92;margin-top:3px}.empty{text-align:center;color:#76888d;padding:26px}@media print{body{padding:0}}</style></head><body><h1>${report.title}</h1><p>统计期间：${textForHtml(report.label)}　制作人：${textForHtml(report.creatorName)}　打印时间：${new Date().toLocaleString('zh-CN', { hour12:false })}</p>${report.summary}${report.stockTable}${report.table}</body></html>`);
+  popup.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${report.title}</title><style>body{font-family:"Microsoft YaHei",Arial,sans-serif;color:#1e3940;padding:28px}h1{margin:0;font-size:22px}p{color:#61767c;font-size:13px}.wb-flow-report-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.wb-flow-report-summary div{border:1px solid #d9e7e6;border-radius:8px;padding:12px}.wb-flow-report-summary span,.wb-flow-report-summary small{display:block;color:#71858a;font-size:12px}.wb-flow-report-summary b{display:block;margin:5px 0;font-size:21px}.in{color:#117d70}.out{color:#7a60c5}.stock{color:#22738a;font-weight:700}h4{margin:18px 0 0;padding:10px;background:#eef7f5;font-size:14px}table{border-collapse:collapse;width:100%;font-size:12px}th{background:#176d67;color:#fff;text-align:left;padding:9px}td{border-bottom:1px solid #e2eceb;padding:8px;vertical-align:top}td small{display:block;color:#7b8d92;margin-top:3px}.empty{text-align:center;color:#76888d;padding:26px}.wb-flow-report-total td{background:#eef7f6;color:#244851;font-weight:700;border-top:1px solid #bfd8d5}@media print{body{padding:0}}</style></head><body><h1>${report.title}</h1><p>统计期间：${textForHtml(report.label)}　制作人：${textForHtml(report.creatorName)}　打印时间：${new Date().toLocaleString('zh-CN', { hour12:false })}</p>${report.summary}${report.stockTable}${report.table}</body></html>`);
   popup.document.close();
   popup.focus();
   setTimeout(() => popup.print(), 250);
@@ -1014,6 +1096,10 @@ async function showMovementEditDialog(movement) {
   const currentPrice = Number(movement.quantity) ? +(Number(movement.amount || 0) / Number(movement.quantity)).toFixed(2) : '';
   overlay.innerHTML = `<form class="wb-clear-dialog wb-movement-edit" role="dialog" aria-modal="true"><h2>修正出入库流水</h2><p>修正后会自动回算库存。已生成的历史月报快照不会被改写，如需更正历史月报请重新生成该客户月报。</p><label>客户<select name="customerId">${partners.customers.map(customer => `<option value="${textForHtml(customer.id)}" ${customer.id === movement.customerId ? 'selected' : ''}>${textForHtml(customer.name)}</option>`).join('')}</select></label><label>业务类型<select name="type"><option value="in" ${movement.type === 'in' ? 'selected' : ''}>采购入库</option><option value="out" ${movement.type === 'out' ? 'selected' : ''}>销售出库</option></select></label><label>商品<select name="productId"></select></label><label>数量<input name="quantity" type="number" min="1" value="${Number(movement.quantity)}" required/></label><label>单价<input name="price" type="number" min="0" step="0.01" value="${currentPrice}"/></label><label>发生时间<input name="createdAt" type="datetime-local" value="${textForHtml(String(movement.createdAt || '').replace(' ', 'T').slice(0, 16))}"/></label><label>往来单位<input name="partner" value="${textForHtml(movement.partner || '')}"/></label><label>经办人<input name="operator" value="${textForHtml(movement.operator || '')}"/></label><label style="grid-column:1/-1">备注<input name="note" value="${textForHtml(movement.note || '')}"/></label><div class="wb-clear-actions" style="grid-column:1/-1"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对修正</button></div></form>`;
   const form = overlay.querySelector('form');
+  const measurements = document.createElement('div');
+  measurements.className = 'wb-movement-measurements wb-edit-measurements';
+  measurements.innerHTML = `<label>重量（kg，可选）<input name="weight" type="number" min="0" step="any" value="${textForHtml(movement.weight ?? '')}"/></label><label>体积（m³，可选）<input name="volume" type="number" min="0" step="any" value="${textForHtml(movement.volume ?? '')}"/></label>`;
+  form.elements.quantity.closest('label').after(measurements);
   const productSelect = form.elements.productId;
   const renderProducts = selectedId => {
     const customerId = form.elements.customerId.value;
@@ -1143,8 +1229,53 @@ function installPageActions() {
   installMovementMonthlyReportAction();
   installMovementPrintAction();
   installMovementEditor();
+  installMovementTableMeasurements();
   installProductRemarks();
+  installMovementMeasurementInputs();
   installProductSeriesSuggestions();
+}
+
+function installMovementTableMeasurements() {
+  const table = document.querySelector('.table-panel table');
+  if (!table || table.querySelector('thead th')?.textContent.trim() !== '单据编号' || table.querySelector('.wb-measurement-heading')) return;
+  createLocalApi()('/movements').then(movements => {
+    const header = document.createElement('th');
+    header.className = 'wb-measurement-heading';
+    header.textContent = '重量 kg';
+    const volumeHeader = document.createElement('th');
+    volumeHeader.className = 'wb-measurement-heading';
+    volumeHeader.textContent = '体积 m³';
+    const quantityHeader = [...table.querySelectorAll('thead th')].find(item => item.textContent.trim() === '数量');
+    if (!quantityHeader) return;
+    quantityHeader.after(header, volumeHeader);
+    table.querySelectorAll('tbody tr').forEach(row => {
+      if (row.querySelector('.wb-measurement-cell')) return;
+      const movement = movements.find(item => item.id === row.cells[0]?.textContent.trim());
+      const weightCell = document.createElement('td');
+      weightCell.className = 'wb-measurement-cell';
+      weightCell.textContent = movement?.weight ?? '';
+      const volumeCell = document.createElement('td');
+      volumeCell.className = 'wb-measurement-cell';
+      volumeCell.textContent = movement?.volume ?? '';
+      row.cells[3]?.after(weightCell, volumeCell);
+    });
+  });
+}
+
+function installMovementMeasurementInputs() {
+  const modal = document.querySelector('.modal');
+  const title = modal?.querySelector('.modal-title h2')?.textContent.trim() || '';
+  if (!modal || !/新建(采购入库单|销售出库单)/.test(title) || modal.querySelector('.wb-movement-measurements')) return;
+  const quantityLabel = [...modal.querySelectorAll('label')].find(item => item.textContent.trim().startsWith('数量'));
+  if (!quantityLabel) return;
+  const fields = document.createElement('div');
+  fields.className = 'wb-movement-measurements';
+  fields.innerHTML = '<label>本次重量（kg，可选）<input type="number" min="0" step="any" placeholder="留空即可"/></label><label>本次体积（m³，可选）<input type="number" min="0" step="any" placeholder="留空即可"/></label>';
+  quantityLabel.after(fields);
+  const [weight, volume] = fields.querySelectorAll('input');
+  const emit = () => window.dispatchEvent(new CustomEvent('wareboss:movement-form', { detail:{ weight:weight.value, volume:volume.value } }));
+  weight.addEventListener('input', emit);
+  volume.addEventListener('input', emit);
 }
 
 function installProductSeriesSuggestions() {
@@ -1156,6 +1287,7 @@ function installProductSeriesSuggestions() {
   input.dataset.seriesBound = 'true';
   originalLabel.hidden = true;
   const modelLabel = [...modal.querySelectorAll('label')].find(item => item.textContent.trim().startsWith('型号名称'));
+  const specLabel = [...modal.querySelectorAll('label')].find(item => item.textContent.trim().startsWith('规格'));
   const openingStock = [...modal.querySelectorAll('label')].find(item => item.textContent.trim().startsWith('初始库存'))?.querySelector('input');
   const title = modal.querySelector('.modal-title h2');
   const seriesLabel = document.createElement('label');
@@ -1165,11 +1297,21 @@ function installProductSeriesSuggestions() {
   modelSelectLabel.className = 'wb-product-model-select';
   modelSelectLabel.innerHTML = '型号（选择或新增）<select disabled><option value="">请先选择商品系列</option></select><small class="wb-series-hint">选择已有型号可进入编辑；选择“新增型号”后填写下方资料。</small>';
   modelLabel?.before(seriesLabel, modelSelectLabel);
+  const weightLabel = document.createElement('label');
+  weightLabel.innerHTML = '重量（kg，可选）<input type="number" min="0" step="any" placeholder="留空即可"/>';
+  const volumeLabel = document.createElement('label');
+  volumeLabel.innerHTML = '体积（m³，可选）<input type="number" min="0" step="any" placeholder="留空即可"/>';
+  specLabel?.after(weightLabel, volumeLabel);
   const select = seriesLabel.querySelector('select');
   const modelSelect = modelSelectLabel.querySelector('select');
+  const weightInput = weightLabel.querySelector('input');
+  const volumeInput = volumeLabel.querySelector('input');
   const customer = modal.querySelector('select');
-  const currentProductForm = () => ({ id:'', name:'', sku:'', category:input.value || '', spec:'', unit:'个', stock:0, safeStock:0, cost:0, price:0, location:'', customerId:customer?.value || '' });
+  const currentProductForm = () => ({ id:'', name:'', sku:'', category:input.value || '', spec:'', weight:weightInput.value, volume:volumeInput.value, unit:'个', stock:0, safeStock:0, cost:0, price:0, location:'', customerId:customer?.value || '' });
   const setForm = value => window.dispatchEvent(new CustomEvent('wareboss:product-form', { detail:value }));
+  const emitMeasurements = () => setForm({ weight:weightInput.value, volume:volumeInput.value });
+  weightInput.addEventListener('input', emitMeasurements);
+  volumeInput.addEventListener('input', emitMeasurements);
   const setEditing = editing => { if (openingStock) { openingStock.disabled = editing; openingStock.title = editing ? '已有型号的库存请通过入库、出库或修正流水调整' : ''; } };
   const setSeries = value => { input.value = value; input.dispatchEvent(new Event('input', { bubbles:true })); input.dispatchEvent(new Event('change', { bubbles:true })); };
   const render = products => {
@@ -1198,6 +1340,8 @@ function installProductSeriesSuggestions() {
       const selected = products.find(item => item.id === modelSelect.value);
       if (!selected) return;
       setForm({ ...selected });
+      weightInput.value = selected.weight ?? '';
+      volumeInput.value = selected.volume ?? '';
       setSeries(selected.category || '其他');
       setEditing(true);
       title.textContent = '编辑商品';

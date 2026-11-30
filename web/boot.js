@@ -11,8 +11,8 @@ window.addEventListener('error', event => showBootError(event.error || event.mes
 window.addEventListener('unhandledrejection', event => showBootError(event.reason));
 window.addEventListener('wareboss:boot-error', event => showBootError(event.detail));
 
-import('./app.js?v=20261105.40').catch(showBootError);
+import('./app.js?v=20261130.47').catch(showBootError);
 
 setTimeout(() => {
-  if (appRoot && !appRoot.querySelector('.shell')) showBootError('启动超时：前端界面没有完成挂载。请把控制台的第一条红色错误发给技术支持。');
-}, 6000);
+  if (appRoot && !appRoot.querySelector('.shell')) showBootError('页面加载超过 20 秒，前端界面仍未完成启动。请检查网络后重新加载；本机数据没有被删除。');
+}, 20000);

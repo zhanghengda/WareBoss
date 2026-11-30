@@ -1,6 +1,6 @@
 import { createApp as createVueApp, ref, computed, onMounted } from './vendor/vue.js';
-import { createLocalApi } from './local-store.js?v=20261105.40';
-import { installLocalShell } from './local-shell.js?v=20261105.40';
+import { createLocalApi } from './local-store.js?v=20261105.46';
+import { installLocalShell } from './local-shell.js?v=20261130.47';
 
 const createApp = options => {
   const app = createVueApp(options);
@@ -14,8 +14,8 @@ installLocalShell();
   setup(){
     const page=ref('dashboard'), overview=ref({lowStock:[],recent:[]}), products=ref([]), movements=ref([]), partners=ref({suppliers:[],customers:[]});
     const query=ref(''), dialog=ref(null), confirming=ref(false), discarding=ref(false), importCandidate=ref(null), importCustomerId=ref(''), clearCandidate=ref(false), busy=ref(false), toast=ref(''), backupInput=ref(null);
-    const blankProduct=()=>({id:'',name:'',sku:'',category:'',spec:'',unit:'个',stock:0,safeStock:0,cost:0,price:0,location:'',customerId:''});
-    const blankMove=(type)=>({type,customerId:'',series:'',productId:'',quantity:1,price:'',partner:'',operator:'管理员',note:''});
+    const blankProduct=()=>({id:'',name:'',sku:'',category:'',spec:'',weight:'',volume:'',unit:'个',stock:0,safeStock:0,cost:0,price:0,location:'',customerId:''});
+    const blankMove=(type)=>({type,customerId:'',series:'',productId:'',quantity:1,weight:'',volume:'',price:'',partner:'',operator:'管理员',note:''});
     const blankCustomer=()=>({type:'customer',name:'',contact:'',phone:''});
     const form=ref(blankProduct());
     const pages={dashboard:'经营总览',products:'商品库存',inbound:'采购入库',outbound:'销售出库',movements:'出入库流水',alerts:'库存预警',backup:'数据备份',partners:'更多功能'};
@@ -29,6 +29,9 @@ installLocalShell();
     function open(kind){ dialog.value=kind; form.value=kind==='product'?blankProduct():kind==='customer'?blankCustomer():blankMove(kind); }
     window.addEventListener('wareboss:product-form', event => {
       if (dialog.value === 'product' && event.detail) Object.assign(form.value, event.detail);
+    });
+    window.addEventListener('wareboss:movement-form', event => {
+      if ((dialog.value === 'in' || dialog.value === 'out') && event.detail) Object.assign(form.value, event.detail);
     });
     function syncMoveCustomer(){ form.value.series=''; form.value.productId=''; }
     function syncMoveSeries(){ form.value.productId=''; if(form.value.series==='＋ 新增系列及首个型号') handleMoveSeries(); }

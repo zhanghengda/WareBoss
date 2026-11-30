@@ -4,6 +4,12 @@ const STATE_ID = 'main';
 
 const emptyState = () => ({ products: [], suppliers: [], customers: [], movements: [], reports: [] });
 const clone = value => JSON.parse(JSON.stringify(value));
+const optionalMeasurement = (value, label) => {
+  if (value == null || String(value).trim() === '') return '';
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) throw new Error(`${label}必须为空或不小于 0 的数字`);
+  return number;
+};
 const now = () => { const date = new Date(); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', ' '); };
 const timeOf = value => Date.parse(String(value || '').replace(' ', 'T').replaceAll('/', '-'));
 const isAfterPeriodStart = (value, periodStart) => {
@@ -69,7 +75,7 @@ export function createLocalApi() {
       const customer = data.customers.find(item => item.id === payload.customerId);
       if (!customer) throw new Error('请先选择库存归属客户');
       if (data.products.some(item => item.customerId === customer.id && item.sku === payload.sku && (item.category || '') === (payload.category || '其他') && (item.spec || '') === (payload.spec || ''))) throw new Error('该客户下相同系列、型号和规格已存在');
-      const product = { id:`P${Date.now().toString().slice(-6)}`, name:payload.name, sku:payload.sku, category:payload.category || '其他', spec:payload.spec || '', unit:payload.unit || '件', openingStock:Number(payload.openingStock ?? payload.stock) || 0, stock:Number(payload.stock) || 0, safeStock:Number(payload.safeStock) || 0, cost:Number(payload.cost) || 0, price:Number(payload.price) || 0, location:payload.location || '待分配', remark:payload.remark || '', customerId:customer.id, customerName:customer.name };
+      const product = { id:`P${Date.now().toString().slice(-6)}`, name:payload.name, sku:payload.sku, category:payload.category || '其他', spec:payload.spec || '', unit:payload.unit || '件', openingStock:Number(payload.openingStock ?? payload.stock) || 0, stock:Number(payload.stock) || 0, weight:optionalMeasurement(payload.weight, '重量'), volume:optionalMeasurement(payload.volume, '体积'), safeStock:Number(payload.safeStock) || 0, cost:Number(payload.cost) || 0, price:Number(payload.price) || 0, location:payload.location || '待分配', remark:payload.remark || '', customerId:customer.id, customerName:customer.name };
       data.products.unshift(product); await save(data); return product;
     }
     if (url.startsWith('/products/') && options.method === 'PUT') {
@@ -81,7 +87,7 @@ export function createLocalApi() {
       if (!customer) throw new Error('请先选择库存归属客户');
       const duplicate = data.products.some(item => item.id !== id && item.customerId === customer.id && item.sku === payload.sku && (item.category || '') === (payload.category || '其他') && (item.spec || '') === (payload.spec || ''));
       if (duplicate) throw new Error('该客户下相同系列、型号和规格已存在');
-      Object.assign(product, { name:payload.name, sku:payload.sku, category:payload.category || '其他', spec:payload.spec || '', unit:payload.unit || '件', safeStock:Number(payload.safeStock) || 0, cost:Number(payload.cost) || 0, price:Number(payload.price) || 0, location:payload.location || '待分配', remark:payload.remark || '', customerId:customer.id, customerName:customer.name });
+      Object.assign(product, { name:payload.name, sku:payload.sku, category:payload.category || '其他', spec:payload.spec || '', unit:payload.unit || '件', weight:optionalMeasurement(payload.weight, '重量'), volume:optionalMeasurement(payload.volume, '体积'), safeStock:Number(payload.safeStock) || 0, cost:Number(payload.cost) || 0, price:Number(payload.price) || 0, location:payload.location || '待分配', remark:payload.remark || '', customerId:customer.id, customerName:customer.name });
       await save(data); return product;
     }
     if (url === '/partners') {
@@ -108,7 +114,7 @@ export function createLocalApi() {
       if (payload.type === 'in' && partner !== '未填写' && !data.suppliers.some(item => item.name === partner)) {
         data.suppliers.unshift({ id:`SUP${Date.now()}`, name:partner, contact:'', phone:'', createdAt:now() });
       }
-      const item = { id:`${payload.type === 'in' ? 'RK':'CK'}${Date.now()}`, type:payload.type, productId:product.id, productName:product.name, quantity, amount:+(quantity * price).toFixed(2), partner, customerId:customer.id, customerName:customer.name, operator:payload.operator || '管理员', createdAt:now(), note:payload.note || '' };
+      const item = { id:`${payload.type === 'in' ? 'RK':'CK'}${Date.now()}`, type:payload.type, productId:product.id, productName:product.name, quantity, weight:optionalMeasurement(payload.weight, '重量'), volume:optionalMeasurement(payload.volume, '体积'), amount:+(quantity * price).toFixed(2), partner, customerId:customer.id, customerName:customer.name, operator:payload.operator || '管理员', createdAt:now(), note:payload.note || '' };
       data.movements.unshift(item); await save(data); return item;
     }
     if (url === '/movements/batch') {
@@ -121,7 +127,7 @@ export function createLocalApi() {
         const quantity = Number(entry.quantity);
         if (!product || !Number.isFinite(quantity) || quantity <= 0) throw new Error(`第 ${index + 1} 行商品或数量不正确`);
         if (!product.customerId || product.customerId !== customer.id) throw new Error(`“${product.name}”不属于所选客户`);
-        return { product, quantity, price:Number(entry.price), note:String(entry.note || '').trim() };
+        return { product, quantity, price:Number(entry.price), weight:optionalMeasurement(entry.weight, `第 ${index + 1} 行重量`), volume:optionalMeasurement(entry.volume, `第 ${index + 1} 行体积`), note:String(entry.note || '').trim() };
       });
       const outgoing = new Map();
       if (payload.type === 'out') {
@@ -138,7 +144,7 @@ export function createLocalApi() {
       const records = items.map((item, index) => {
         item.product.stock += payload.type === 'in' ? item.quantity : -item.quantity;
         const price = Number.isFinite(item.price) && item.price >= 0 ? item.price : (payload.type === 'in' ? item.product.cost : item.product.price);
-        return { id:`${payload.type === 'in' ? 'RK':'CK'}${timestamp}-${index + 1}`, type:payload.type, productId:item.product.id, productName:item.product.name, quantity:item.quantity, amount:+(item.quantity * price).toFixed(2), partner, customerId:customer.id, customerName:customer.name, operator:String(payload.operator || '管理员').trim() || '管理员', createdAt, note:item.note || String(payload.note || '').trim() };
+        return { id:`${payload.type === 'in' ? 'RK':'CK'}${timestamp}-${index + 1}`, type:payload.type, productId:item.product.id, productName:item.product.name, quantity:item.quantity, weight:item.weight, volume:item.volume, amount:+(item.quantity * price).toFixed(2), partner, customerId:customer.id, customerName:customer.name, operator:String(payload.operator || '管理员').trim() || '管理员', createdAt, note:item.note || String(payload.note || '').trim() };
       });
       data.movements.unshift(...records); await save(data); return records;
     }
@@ -209,7 +215,7 @@ export function createLocalApi() {
     product.stock += payload.type === 'in' ? quantity : -quantity;
     const unitPrice = Number(payload.price);
     const price = Number.isFinite(unitPrice) && unitPrice >= 0 ? unitPrice : (payload.type === 'in' ? Number(product.cost || 0) : Number(product.price || 0));
-    Object.assign(movement, { type:payload.type, productId:product.id, productName:product.name, quantity, amount:+(quantity * price).toFixed(2), partner:String(payload.partner || '').trim() || (payload.type === 'out' ? customer.name : '未填写'), customerId:customer.id, customerName:customer.name, operator:String(payload.operator || '管理员').trim() || '管理员', note:String(payload.note || '').trim(), createdAt:String(payload.createdAt || movement.createdAt).replace('T', ' '), updatedAt:new Date().toISOString() });
+    Object.assign(movement, { type:payload.type, productId:product.id, productName:product.name, quantity, weight:optionalMeasurement(payload.weight ?? movement.weight, '重量'), volume:optionalMeasurement(payload.volume ?? movement.volume, '体积'), amount:+(quantity * price).toFixed(2), partner:String(payload.partner || '').trim() || (payload.type === 'out' ? customer.name : '未填写'), customerId:customer.id, customerName:customer.name, operator:String(payload.operator || '管理员').trim() || '管理员', note:String(payload.note || '').trim(), createdAt:String(payload.createdAt || movement.createdAt).replace('T', ' '), updatedAt:new Date().toISOString() });
     await save(data);
     return clone(movement);
   };

@@ -3,16 +3,21 @@ if (typeof window !== 'undefined') await import('./vendor/xlsx-style.js');
 
 const XLSX = globalThis.XLSX || XLSXParser;
 
-export const TEMPLATE_HEADERS = ['系列', '型号', '规格', '期初', '入库', '出库', '结存', '备注'];
-export const DETAIL_HEADERS = ['单据编号', '业务类型', '系列', '型号', '规格', '数量', '往来单位', '经办人', '时间', '备注'];
+export const TEMPLATE_HEADERS = ['系列', '型号', '规格', '期初', '入库', '出库', '结存', '重量（kg）', '体积（m³）', '备注'];
+export const DETAIL_HEADERS = ['单据编号', '业务类型', '系列', '型号', '规格', '数量', '往来单位', '经办人', '时间', '备注', '重量（kg）', '体积（m³）'];
+const SUMMARY_REQUIRED_HEADERS = TEMPLATE_HEADERS.slice(0, 7);
 const asText = value => value === undefined || value === null ? '' : String(value).trim();
 const asNumber = value => {
-  if (value === undefined || value === null || value === '') return 0;
+  if (value === undefined || value === null || String(value).trim() === '') return 0;
   const number = Number(value);
   return Number.isFinite(number) ? number : NaN;
 };
 const col = number => XLSX.utils.encode_col(number);
 const cell = (address, value, style) => ({ [address]: { t: typeof value === 'number' ? 'n' : 's', v: value, s: style } });
+const sumOptionalMeasurements = (items, key) => {
+  const values = items.map(item => item[key]).filter(value => value != null && String(value).trim() !== '' && Number.isFinite(Number(value))).map(Number);
+  return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+};
 
 function periodFromSheet(sheet, fallback) {
   const title = asText(sheet.A1?.v);
@@ -24,8 +29,11 @@ function parseDetailSheet(workbook, products, flowTotals, errors) {
   const sheet = workbook.Sheets['出入库明细'];
   if (!sheet) return null;
   const rows = XLSX.utils.sheet_to_json(sheet, { header:1, defval:'', raw:true });
-  const headerIndex = rows.findIndex(row => DETAIL_HEADERS.every((header, index) => asText(row[index]) === header));
+  const headerIndex = rows.findIndex(row => DETAIL_HEADERS.slice(0, 10).every((header, index) => asText(row[index]) === header));
   if (headerIndex < 0) { errors.push('“出入库明细”工作表的字段不正确。'); return []; }
+  const headers = rows[headerIndex].map(value => asText(value));
+  const weightIndex = headers.findIndex(value => /重量/.test(value));
+  const volumeIndex = headers.findIndex(value => /体积/.test(value));
   const productIndex = new Map(products.map(product => [`${product.category}\u0000${product.sku}\u0000${product.spec}`, product]));
   const details = [], ids = new Set();
   rows.slice(headerIndex + 1).forEach((row, index) => {
@@ -38,7 +46,10 @@ function parseDetailSheet(workbook, products, flowTotals, errors) {
     const id = asText(row[0]) || `DETAIL-${String(index + 1).padStart(4, '0')}`;
     if (!type || !product || !Number.isFinite(quantity) || quantity <= 0 || ids.has(id)) { errors.push(`明细第 ${rowNumber} 行：单据、业务类型、商品或数量无效。`); return; }
     ids.add(id);
-    details.push({ id, type, productId:product.id, productName:product.name, quantity, amount:0, partner:asText(row[6]) || '未填写', operator:asText(row[7]) || 'Excel 导入', createdAt:asText(row[8]) || 'Excel 明细导入', note:asText(row[9]) });
+    const optionalCellNumber = index => { if (index < 0 || row[index] == null || asText(row[index]) === '') return ''; const value = asNumber(row[index]); return Number.isFinite(value) && value >= 0 ? value : NaN; };
+    const weight = optionalCellNumber(weightIndex), volume = optionalCellNumber(volumeIndex);
+    if (Number.isNaN(weight) || Number.isNaN(volume)) { errors.push(`明细第 ${rowNumber} 行：重量和体积必须为空或不小于 0 的数字。`); return; }
+    details.push({ id, type, productId:product.id, productName:product.name, quantity, weight, volume, amount:0, partner:asText(row[6]) || '未填写', operator:asText(row[7]) || 'Excel 导入', createdAt:asText(row[8]) || 'Excel 明细导入', note:asText(row[9]) });
   });
   products.forEach(product => {
     const expected = flowTotals.get(product.id) || { inbound:0, outbound:0 };
@@ -52,28 +63,41 @@ export function parseMonthlyReport(buffer) {
   const workbook = XLSX.read(buffer, { type:'array', cellDates:true });
   const found = workbook.SheetNames.map(name => ({ name, sheet:workbook.Sheets[name] })).find(({ sheet }) => {
     const rows = XLSX.utils.sheet_to_json(sheet, { header:1, defval:'' });
-    return rows.some(row => TEMPLATE_HEADERS.every((header, index) => asText(row[index]) === header));
+    return rows.some(row => SUMMARY_REQUIRED_HEADERS.every(header => row.map(asText).includes(header)));
   });
-  if (!found) throw new Error('未找到“系列、型号、规格、期初、入库、出库、结存、备注”这 8 个模板字段。');
+  if (!found) throw new Error('未找到“系列、型号、规格、期初、入库、出库、结存”字段。');
   const rows = XLSX.utils.sheet_to_json(found.sheet, { header:1, defval:'', raw:true });
-  const headerIndex = rows.findIndex(row => TEMPLATE_HEADERS.every((header, index) => asText(row[index]) === header));
+  const headerIndex = rows.findIndex(row => SUMMARY_REQUIRED_HEADERS.every(header => row.map(asText).includes(header)));
+  const column = (...names) => {
+    const normalized = value => String(value || '').toLowerCase().replace(/[\s（）()]/g, '').replace(/³/g, '3');
+    const wanted = new Set(names.map(normalized));
+    return rows[headerIndex].findIndex(value => wanted.has(normalized(asText(value))));
+  };
+  const indexes = {
+    series:column('系列'), sku:column('型号'), spec:column('规格'), opening:column('期初'), inbound:column('入库'), outbound:column('出库'), closing:column('结存'),
+    weight:column('重量（kg）', '重量(kg)', '重量kg', '重量（公斤）', '重量'), volume:column('体积（m³）', '体积(m³)', '体积m³', '体积（m3）', '体积(m3)', '体积m3', '体积'), remark:column('备注')
+  };
   const products = [], summarizedMovements = [], errors = [], seen = new Set(), flowTotals = new Map();
   let series = '';
   rows.slice(headerIndex + 1).forEach((row, index) => {
     const rowNumber = headerIndex + index + 2;
-    const seriesValue = asText(row[0]);
-    const sku = asText(row[1]);
+    const seriesValue = asText(row[indexes.series]);
+    const sku = asText(row[indexes.sku]);
     if (seriesValue && seriesValue !== '小计' && seriesValue !== '合计') series = seriesValue;
-    if (!sku) return;
-    const uniqueKey = `${series}\u0000${sku}\u0000${asText(row[2])}`;
+    if (!sku || /^(小计|合计|上期结存|上月结存|制表人|制作人|日期|报表备注)\s*[:：]?/.test(sku)) return;
+    const spec = asText(row[indexes.spec]);
+    const uniqueKey = `${series}\u0000${sku}\u0000${spec}`;
     if (seen.has(uniqueKey)) { errors.push(`第 ${rowNumber} 行：同一系列、型号和规格重复。`); return; }
-    const opening = asNumber(row[3]), inbound = asNumber(row[4]), outbound = asNumber(row[5]), closing = asNumber(row[6]);
+    const opening = asNumber(row[indexes.opening]), inbound = asNumber(row[indexes.inbound]), outbound = asNumber(row[indexes.outbound]), closing = asNumber(row[indexes.closing]);
     if ([opening, inbound, outbound, closing].some(Number.isNaN)) { errors.push(`第 ${rowNumber} 行：期初、入库、出库、结存必须是数字。`); return; }
     if (Math.abs(opening + inbound - outbound - closing) > 0.000001) { errors.push(`第 ${rowNumber} 行：期初 + 入库 - 出库 与结存不一致。`); return; }
     seen.add(uniqueKey);
     const productId = `P-EXCEL-${String(index + 1).padStart(4, '0')}`;
     const name = sku;
-    products.push({ id:productId, name, sku, category:series || '未分组', spec:asText(row[2]), unit:'件', openingStock:opening, stock:closing, safeStock:0, cost:0, price:0, location:'', remark:asText(row[7]) });
+    const optionalCellNumber = index => { if (index < 0 || row[index] == null || asText(row[index]) === '') return ''; const value = asNumber(row[index]); return Number.isFinite(value) && value >= 0 ? value : NaN; };
+    const weight = optionalCellNumber(indexes.weight), volume = optionalCellNumber(indexes.volume);
+    if (Number.isNaN(weight) || Number.isNaN(volume)) { errors.push(`第 ${rowNumber} 行：重量和体积必须为空或不小于 0 的数字。`); return; }
+    products.push({ id:productId, name, sku, category:series || '未分组', spec, unit:'件', openingStock:opening, stock:closing, weight, volume, safeStock:0, cost:0, price:0, location:'', remark:indexes.remark < 0 ? '' : asText(row[indexes.remark]) });
     flowTotals.set(productId, { inbound, outbound });
     const period = periodFromSheet(found.sheet, found.name);
     if (inbound) summarizedMovements.push({ id:`RK-EXCEL-${String(index + 1).padStart(4, '0')}`, type:'in', productId, productName:name, quantity:inbound, amount:0, partner:'Excel 月报导入', operator:'Excel 导入', createdAt:period, note:`模板导入：${period}` });
@@ -114,8 +138,8 @@ export function createMonthlyReport(data, options = {}) {
   const reportTitle = options.periodStart == null || options.periodEnd == null ? `${customerName}${year}年${month}月报表` : `${customerName}${periodStart}—${periodEnd}出入库流水报表`;
   Object.assign(ws, cell('A1', reportTitle, titleStyle), cell('A2', `单位：件                            ${periodStart}—${periodEnd}`, subtitleStyle));
   TEMPLATE_HEADERS.forEach((header, index) => Object.assign(ws, cell(`${col(index)}3`, header, headerStyle)));
-  ws['!merges'] = [XLSX.utils.decode_range('A1:H1'), XLSX.utils.decode_range('A2:H2')];
-  ws['!cols'] = [{wch:12}, {wch:22}, {wch:14}, {wch:10}, {wch:10}, {wch:10}, {wch:10}, {wch:22}];
+  ws['!merges'] = [XLSX.utils.decode_range('A1:J1'), XLSX.utils.decode_range('A2:J2')];
+  ws['!cols'] = [{wch:12}, {wch:22}, {wch:14}, {wch:10}, {wch:10}, {wch:10}, {wch:10}, {wch:13}, {wch:13}, {wch:22}];
   ws['!rows'] = [{hpt:30}, {hpt:22}, {hpt:24}];
   for (let titleColumn = 1; titleColumn < TEMPLATE_HEADERS.length; titleColumn += 1) {
     ws[`${col(titleColumn)}1`] = { t:'s', v:'', s:titleStyle };
@@ -133,35 +157,44 @@ export function createMonthlyReport(data, options = {}) {
       const outbound = rows.filter(item => item.type === 'out').reduce((sum, item) => sum + Number(item.quantity || 0), 0);
       const closing = Number(product.stock || 0);
       const opening = Number.isFinite(Number(product.openingStock)) && Math.abs(Number(product.openingStock) + inbound - outbound - closing) < 0.000001 ? Number(product.openingStock) : closing - inbound + outbound;
-      Object.assign(ws, cell(`A${row}`, row === first ? series : '', bodyStyle), cell(`B${row}`, product.sku || product.name || '', bodyStyle), cell(`C${row}`, product.spec || '', bodyStyle), cell(`D${row}`, opening, numberStyle), cell(`E${row}`, inbound, numberStyle), cell(`F${row}`, outbound, numberStyle), cell(`G${row}`, closing, numberStyle), cell(`H${row}`, product.remark || '', noteStyle));
+      Object.assign(ws, cell(`A${row}`, row === first ? series : '', bodyStyle), cell(`B${row}`, product.sku || product.name || '', bodyStyle), cell(`C${row}`, product.spec || '', bodyStyle), cell(`D${row}`, opening, numberStyle), cell(`E${row}`, inbound, numberStyle), cell(`F${row}`, outbound, numberStyle), cell(`G${row}`, closing, numberStyle), cell(`H${row}`, product.weight ?? '', numberStyle), cell(`I${row}`, product.volume ?? '', numberStyle), cell(`J${row}`, product.remark || '', noteStyle));
       ws[`F${row}`] = { t:'n', v:outbound, f:`D${row}+E${row}-G${row}`, s:numberStyle };
       row += 1;
     }
     if (row - first > 1) ws['!merges'].push(XLSX.utils.decode_range(`A${first}:A${row - 1}`));
     const subtotalRow = row;
     subtotalRows.push(subtotalRow);
-    Object.assign(ws, cell(`A${row}`, '小计', subtotalStyle), cell(`D${row}`, 0, subtotalStyle), cell(`E${row}`, 0, subtotalStyle), cell(`F${row}`, 0, subtotalStyle), cell(`G${row}`, 0, subtotalStyle));
+    const seriesWeight = sumOptionalMeasurements(items, 'weight'), seriesVolume = sumOptionalMeasurements(items, 'volume');
+    Object.assign(ws, cell(`A${row}`, '小计', subtotalStyle), cell(`D${row}`, 0, subtotalStyle), cell(`E${row}`, 0, subtotalStyle), cell(`F${row}`, 0, subtotalStyle), cell(`G${row}`, 0, subtotalStyle), cell(`H${row}`, seriesWeight ?? '', subtotalStyle), cell(`I${row}`, seriesVolume ?? '', subtotalStyle));
     ['D','E','F','G'].forEach(letter => { ws[`${letter}${row}`] = { t:'n', f:`SUM(${letter}${first}:${letter}${row - 1})`, s:subtotalStyle }; });
+    if (seriesWeight !== null) ws[`H${row}`] = { t:'n', v:seriesWeight, f:`SUM(H${first}:H${row - 1})`, s:subtotalStyle };
+    if (seriesVolume !== null) ws[`I${row}`] = { t:'n', v:seriesVolume, f:`SUM(I${first}:I${row - 1})`, s:subtotalStyle };
     ws['!merges'].push(XLSX.utils.decode_range(`A${row}:C${row}`));
     row += 1;
   }
-  Object.assign(ws, cell(`A${row}`, '合计', totalStyle), cell(`D${row}`, 0, totalStyle), cell(`E${row}`, 0, totalStyle), cell(`F${row}`, 0, totalStyle), cell(`G${row}`, 0, totalStyle));
+  const totalWeight = sumOptionalMeasurements(products, 'weight'), totalVolume = sumOptionalMeasurements(products, 'volume');
+  Object.assign(ws, cell(`A${row}`, '合计', totalStyle), cell(`D${row}`, 0, totalStyle), cell(`E${row}`, 0, totalStyle), cell(`F${row}`, 0, totalStyle), cell(`G${row}`, 0, totalStyle), cell(`H${row}`, totalWeight ?? '', totalStyle), cell(`I${row}`, totalVolume ?? '', totalStyle));
   ['D','E','F','G'].forEach(letter => { ws[`${letter}${row}`] = { t:'n', f:subtotalRows.length ? subtotalRows.map(item => `${letter}${item}`).join('+') : '0', s:totalStyle }; });
+  if (totalWeight !== null) ws[`H${row}`] = { t:'n', v:totalWeight, f:subtotalRows.length ? `SUM(${subtotalRows.map(item => `H${item}`).join(',')})` : '0', s:totalStyle };
+  if (totalVolume !== null) ws[`I${row}`] = { t:'n', v:totalVolume, f:subtotalRows.length ? `SUM(${subtotalRows.map(item => `I${item}`).join(',')})` : '0', s:totalStyle };
   ws['!merges'].push(XLSX.utils.decode_range(`A${row}:C${row}`));
   Object.assign(ws, cell(`A${row + 1}`, `上期结存：${products.reduce((sum, product) => sum + Number(product.openingStock || 0), 0)}`), cell(`G${row + 1}`, `制作人：${creatorName}`), cell(`G${row + 2}`, `日期：${periodEnd}`));
   const noteRow = options.snapshotNote ? row + 3 : row + 2;
   if (options.snapshotNote) Object.assign(ws, cell(`A${noteRow}`, `报表备注：${String(options.snapshotNote).slice(0, 120)}`));
-  ws['!ref'] = `A1:H${noteRow}`;
+  ws['!ref'] = `A1:J${noteRow}`;
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, ws, `${year}.${month - 1}报表`);
   const productById = new Map(products.map(product => [product.id, product]));
   const detailRows = [['出入库明细'], DETAIL_HEADERS, ...movements.map(item => {
     const product = productById.get(item.productId) || {};
-    return [item.id || '', item.type === 'in' ? '入库' : '出库', product.category || '', product.sku || item.productName || '', product.spec || '', Number(item.quantity || 0), item.partner || '', item.operator || '', item.createdAt || '', item.note || ''];
+    return [item.id || '', item.type === 'in' ? '入库' : '出库', product.category || '', product.sku || item.productName || '', product.spec || '', Number(item.quantity || 0), item.partner || '', item.operator || '', item.createdAt || '', item.note || '', item.weight ?? '', item.volume ?? ''];
+  }), ...['in','out'].map(type => {
+    const items = movements.filter(item => item.type === type);
+    return [type === 'in' ? '入库合计' : '出库合计', '', '', '', '', items.reduce((sum, item) => sum + Number(item.quantity || 0), 0), '', '', '', '', sumOptionalMeasurements(items, 'weight') ?? '', sumOptionalMeasurements(items, 'volume') ?? ''];
   })];
   const detailSheet = XLSX.utils.aoa_to_sheet(detailRows);
-  detailSheet['!cols'] = [{wch:20}, {wch:11}, {wch:12}, {wch:22}, {wch:14}, {wch:10}, {wch:18}, {wch:14}, {wch:20}, {wch:32}];
-  detailSheet['!merges'] = [XLSX.utils.decode_range('A1:J1')];
+  detailSheet['!cols'] = [{wch:20}, {wch:11}, {wch:12}, {wch:22}, {wch:14}, {wch:10}, {wch:18}, {wch:14}, {wch:20}, {wch:32}, {wch:13}, {wch:13}];
+  detailSheet['!merges'] = [XLSX.utils.decode_range('A1:L1'), XLSX.utils.decode_range(`A${detailRows.length - 1}:E${detailRows.length - 1}`), XLSX.utils.decode_range(`A${detailRows.length}:E${detailRows.length}`)];
   detailSheet['!rows'] = [{hpt:28}, {hpt:23}];
   for (let detailColumn = 0; detailColumn < DETAIL_HEADERS.length; detailColumn += 1) {
     const title = detailSheet[`${col(detailColumn)}1`] || { t:'s', v:'' };
@@ -169,11 +202,14 @@ export function createMonthlyReport(data, options = {}) {
     detailSheet[`${col(detailColumn)}1`] = title;
     detailSheet[`${col(detailColumn)}2`].s = headerStyle;
   }
-  detailSheet['!autofilter'] = { ref:`A2:J${Math.max(2, detailRows.length)}` };
+  detailSheet['!autofilter'] = { ref:`A2:L${Math.max(2, movements.length + 2)}` };
   for (let detailRow = 3; detailRow <= detailRows.length; detailRow += 1) {
     for (let detailColumn = 0; detailColumn < DETAIL_HEADERS.length; detailColumn += 1) {
       const target = detailSheet[`${col(detailColumn)}${detailRow}`];
-      if (target) target.s = detailColumn === 5 ? numberStyle : detailColumn === 9 ? noteStyle : bodyStyle;
+      if (target) {
+        const summaryStyle = detailRow === detailRows.length ? totalStyle : detailRow === detailRows.length - 1 ? subtotalStyle : null;
+        target.s = summaryStyle || (detailColumn === 5 || detailColumn === 10 || detailColumn === 11 ? numberStyle : detailColumn === 9 ? noteStyle : bodyStyle);
+      }
     }
   }
   XLSX.utils.book_append_sheet(workbook, detailSheet, '出入库明细');
