@@ -21,7 +21,7 @@ installLocalShell();
     const pages={dashboard:'经营总览',products:'商品库存',inbound:'采购入库',outbound:'销售出库',movements:'出入库流水',alerts:'库存预警',backup:'数据备份',partners:'更多功能'};
     const filtered=computed(()=>products.value.filter(p=>`${p.name}${p.sku}${p.category}${p.customerName||''}`.toLowerCase().includes(query.value.toLowerCase())));
     const customerProducts=computed(()=>products.value.filter(product=>product.customerId===form.value.customerId));
-    const customerSeries=computed(()=>[...new Set(customerProducts.value.map(product=>product.category||'其他'))].sort((left,right)=>left.localeCompare(right,'zh-CN')).concat('＋ 新增系列及首个型号'));
+    const customerSeries=computed(()=>[...new Set(customerProducts.value.map(product=>product.category||'其他'))].concat('＋ 新增系列及首个型号'));
     const moveProducts=computed(()=>customerProducts.value.filter(product=>!form.value.series||(product.category||'其他')===form.value.series));
     const fmt=n=>new Intl.NumberFormat('zh-CN',{style:'currency',currency:'CNY',maximumFractionDigits:0}).format(n||0);
     const notify=t=>{toast.value=t; setTimeout(()=>toast.value='',2600)};

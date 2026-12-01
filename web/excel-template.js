@@ -115,7 +115,7 @@ function movementsFor(product, movements) {
 }
 
 export function createMonthlyReport(data, options = {}) {
-  const products = [...(data.products || [])].sort((left, right) => `${left.category || ''}\u0000${left.sku || ''}`.localeCompare(`${right.category || ''}\u0000${right.sku || ''}`, 'zh-CN'));
+  const products = [...(data.products || [])];
   const movements = data.movements || [];
   const customers = data.customers || [];
   const customerName = String(options.customerName || (customers.length === 1 && customers[0]?.name) || (customers.length > 1 ? '全部客户' : '未指定客户')).trim() || '未指定客户';
@@ -147,9 +147,14 @@ export function createMonthlyReport(data, options = {}) {
   }
   let row = 4;
   const subtotalRows = [];
-  const groups = new Map();
-  products.forEach(product => { const key = product.category || '未分组'; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(product); });
-  for (const [series, items] of groups) {
+  const groups = [];
+  products.forEach(product => {
+    const series = product.category || '未分组';
+    const lastGroup = groups[groups.length - 1];
+    if (!lastGroup || lastGroup.series !== series) groups.push({ series, items:[product] });
+    else lastGroup.items.push(product);
+  });
+  for (const { series, items } of groups) {
     const first = row;
     for (const product of items) {
       const rows = movementsFor(product, movements);

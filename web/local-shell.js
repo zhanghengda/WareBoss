@@ -162,7 +162,7 @@ const measurementTotalText = (items, key) => {
   return total == null ? '' : textForHtml(new Intl.NumberFormat('zh-CN', { maximumFractionDigits:6 }).format(total));
 };
 function reportRows(snapshot) {
-  const products = [...(snapshot.data?.products || [])].sort((left, right) => `${left.category || ''}\u0000${left.sku || ''}`.localeCompare(`${right.category || ''}\u0000${right.sku || ''}`, 'zh-CN'));
+  const products = [...(snapshot.data?.products || [])];
   const movements = snapshot.data?.movements || [];
   return products.map(product => {
     const items = movements.filter(item => item.productId === product.id);
@@ -654,7 +654,7 @@ function showProductQuickMovement(product, type) {
 function showNewModelDialog({ customer, products, initialSeries, onCreated }) {
   const overlay = document.createElement('div');
   overlay.className = 'wb-clear-overlay';
-  const seriesList = [...new Set(products.filter(item => item.customerId === customer.id).map(item => item.category || '其他'))].sort((left, right) => left.localeCompare(right, 'zh-CN'));
+  const seriesList = [...new Set(products.filter(item => item.customerId === customer.id).map(item => item.category || '其他'))];
   overlay.innerHTML = `<form class="wb-clear-dialog wb-new-model-dialog" role="dialog" aria-modal="true"><h2>新增型号</h2><p>客户：<b>${textForHtml(customer.name)}</b>。新增后会归入所选系列，可立即用于本次入库或出库。</p><label>商品系列<select class="series"><option value="">请选择商品系列</option>${seriesList.map(item => `<option value="${textForHtml(item)}" ${item === initialSeries ? 'selected' : ''}>${textForHtml(item)}</option>`).join('')}<option value="__new__">＋ 新增系列</option></select></label><label class="new-series">新系列名称<input placeholder="例如：挂机、柜机、配件"/></label><label>型号名称<input class="name" required placeholder="例如：ASQG12KTCB"/></label><label>型号编码（可留空）<input class="sku" placeholder="默认与型号名称一致"/></label><label>规格（可选）<input class="spec" placeholder="例如：1*1"/></label><label>重量（kg，可选）<input class="weight" type="number" min="0" step="any" placeholder="留空即可"/></label><label>体积（m³，可选）<input class="volume" type="number" min="0" step="any" placeholder="留空即可"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：确认新增</button></div></form>`;
   const form = overlay.querySelector('form');
   const series = form.querySelector('.series');
@@ -967,8 +967,7 @@ function buildMovementReport(customerName, label, rows, products, exportData, re
   const flowProducts = products.filter(item => flowProductIds.has(item.id));
   const stock = flowProducts.reduce((sum, item) => sum + Number(item.stock || 0), 0);
   const summary = `<section class="wb-flow-report-summary"><div><span>流水笔数</span><b>${rows.length}</b></div><div><span>入库数量</span><b class="in">${inQty}</b><small>¥${inAmount.toFixed(2)}</small></div><div><span>出库数量</span><b class="out">${outQty}</b><small>¥${outAmount.toFixed(2)}</small></div><div><span>流水商品结存</span><b class="stock">${stock}</b><small>仅下表 ${flowProducts.length} 个商品</small></div></section>`;
-  const sortedFlowProducts = [...flowProducts].sort((left, right) => `${left.category || ''}\u0000${left.sku || left.name || ''}`.localeCompare(`${right.category || ''}\u0000${right.sku || right.name || ''}`, 'zh-CN'));
-  const stockRows = sortedFlowProducts.map(item => `<tr><td>${textForHtml(item.category || '—')}</td><td>${textForHtml(item.sku || item.name || '—')}</td><td>${textForHtml(item.spec || '—')}</td><td class="stock">${Number(item.stock || 0)}</td><td>${measurementText(item.weight)}</td><td>${measurementText(item.volume)}</td><td>${textForHtml(item.unit || '件')}</td><td>${textForHtml(item.remark || '—')}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">该时间范围内暂无发生过流水的商品。</td></tr>';
+  const stockRows = flowProducts.map(item => `<tr><td>${textForHtml(item.category || '—')}</td><td>${textForHtml(item.sku || item.name || '—')}</td><td>${textForHtml(item.spec || '—')}</td><td class="stock">${Number(item.stock || 0)}</td><td>${measurementText(item.weight)}</td><td>${measurementText(item.volume)}</td><td>${textForHtml(item.unit || '件')}</td><td>${textForHtml(item.remark || '—')}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">该时间范围内暂无发生过流水的商品。</td></tr>';
   const stockTotalRow = `<tr class="wb-flow-report-total"><td colspan="3">合计</td><td class="stock">${stock}</td><td>${measurementTotalText(flowProducts, 'weight')}</td><td>${measurementTotalText(flowProducts, 'volume')}</td><td colspan="2"></td></tr>`;
   const stockTable = `<section class="wb-flow-report-table wb-flow-stock-table"><h4>本次流水商品的当前库存</h4><table><thead><tr><th>系列</th><th>型号</th><th>规格</th><th>当前库存</th><th>重量 kg</th><th>体积 m³</th><th>单位</th><th>备注</th></tr></thead><tbody>${stockRows}${stockTotalRow}</tbody></table></section>`;
   const movementRows = rows.map(item => `<tr><td>${textForHtml(item.createdAt || '')}</td><td class="${item.type}">${item.type === 'in' ? '入库' : '出库'}</td><td>${textForHtml(item.productName || '')}</td><td>${item.type === 'in' ? '+' : '-'}${Number(item.quantity || 0)}</td><td>${measurementText(item.weight)}</td><td>${measurementText(item.volume)}</td><td>¥${Number(item.amount || 0).toFixed(2)}</td><td>${textForHtml(item.customerName || customerName || '')}<small>${textForHtml(item.partner || '')}</small></td><td>${textForHtml(item.note || '—')}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">该时间范围内暂无出入库流水。</td></tr>';
@@ -1315,7 +1314,7 @@ function installProductSeriesSuggestions() {
   const setEditing = editing => { if (openingStock) { openingStock.disabled = editing; openingStock.title = editing ? '已有型号的库存请通过入库、出库或修正流水调整' : ''; } };
   const setSeries = value => { input.value = value; input.dispatchEvent(new Event('input', { bubbles:true })); input.dispatchEvent(new Event('change', { bubbles:true })); };
   const render = products => {
-    const series = [...new Set(products.filter(item => !customer?.value || item.customerId === customer.value).map(item => item.category || '其他'))].sort((left, right) => left.localeCompare(right, 'zh-CN'));
+    const series = [...new Set(products.filter(item => !customer?.value || item.customerId === customer.value).map(item => item.category || '其他'))];
     if (input.value && !series.includes(input.value)) series.push(input.value);
     select.innerHTML = `<option value="">请选择商品系列</option>${series.map(item => `<option value="${textForHtml(item)}">${textForHtml(item)}</option>`).join('')}<option value="__new__">＋ 新增系列</option>`;
     select.value = input.value || '';
@@ -1323,7 +1322,7 @@ function installProductSeriesSuggestions() {
   createLocalApi()('/products').then(products => {
     render(products);
     const renderModels = series => {
-      const models = products.filter(item => item.customerId === customer?.value && item.category === series).sort((left, right) => `${left.sku || left.name}`.localeCompare(`${right.sku || right.name}`, 'zh-CN'));
+      const models = products.filter(item => item.customerId === customer?.value && item.category === series);
       modelSelect.disabled = !series;
       modelSelect.innerHTML = series ? `<option value="">请选择已有型号或新增</option>${models.map(item => `<option value="${textForHtml(item.id)}">${textForHtml(item.sku || item.name)} · ${textForHtml(item.spec || '无规格')}</option>`).join('')}<option value="__new__">＋ 新增型号</option>` : '<option value="">请先选择商品系列</option>';
       modelSelect.value = '';
