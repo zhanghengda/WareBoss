@@ -1,8 +1,8 @@
-import { createLocalApi } from './local-store.js?v=20261105.46';
+import { createLocalApi } from './local-store.js?v=20261202.52';
 
 let excelTemplatePromise;
 function loadExcelTemplate() {
-  if (!excelTemplatePromise) excelTemplatePromise = import('./excel-template.js?v=20261130.47').catch(error => {
+  if (!excelTemplatePromise) excelTemplatePromise = import('./excel-template.js?v=20261202.52').catch(error => {
     excelTemplatePromise = null;
     throw error;
   });
@@ -40,6 +40,7 @@ function injectStyle() {
   style.textContent += '.wb-batch-row{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) 78px minmax(0,1fr) 36px!important}@media(max-width:640px){.wb-batch-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 66px 34px!important}.wb-batch-row .series{grid-column:1 / span 2}.wb-batch-row .product{grid-column:1 / span 2}.wb-batch-row .quantity{grid-column:3;grid-row:2}.wb-batch-row .remove{grid-column:4;grid-row:2}}';
   style.textContent += '.wb-alert-item{grid-template-columns:36px minmax(0,1fr) auto auto}@media(max-width:640px){.wb-alert-item{grid-template-columns:32px minmax(0,1fr) auto}.wb-alert-restock{grid-column:2 / -1;justify-self:end;margin-top:-2px;padding:6px 8px;font-size:11px}}';
   style.textContent += '.wb-product-actions{display:flex;gap:6px;margin-top:7px}.wb-product-actions button{border:0;border-radius:6px;padding:5px 8px;background:#e7f6f2;color:#10796b;font:700 11px inherit;cursor:pointer}.wb-product-actions .out{background:#f1eeff;color:#705ac1}.wb-product-quick-dialog label{display:grid;gap:6px;margin-top:13px;color:#38545d;font-size:13px;font-weight:700}.wb-product-quick-dialog input{width:100%;box-sizing:border-box;border:1px solid #cbdadd;border-radius:8px;padding:9px;background:white;color:#203d46;font:inherit}.wb-product-quick-dialog .wb-product-context{margin:0;padding:10px 12px;border-radius:9px;background:#eff8f6;color:#365b61;font-size:13px;line-height:1.55}';
+  style.textContent += '.wb-batch-measurement-summary{margin:7px 0 0;color:#678087;font-size:11px;line-height:1.5}.wb-product-actions .edit{background:#eef2f3;color:#425e64}.wb-product-edit-dialog{max-height:min(88vh,760px);overflow:auto}.wb-product-edit-dialog label{display:grid;gap:6px;margin-top:12px;color:#38545d;font-size:13px;font-weight:700}.wb-product-edit-dialog input{box-sizing:border-box;width:100%;border:1px solid #cbdadd;border-radius:8px;padding:10px;background:#fff;color:#203d46;font:inherit}.wb-product-edit-dialog .wb-clear-actions{position:sticky;bottom:-20px;padding:12px 0 0;background:#fff}';
   style.textContent += '.wb-batch-row .product-picker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}.wb-batch-row .new-model{border:1px solid #9acfc6;border-radius:7px;background:#effaf7;color:#117d70;padding:0 8px;font:700 12px inherit;white-space:nowrap;cursor:pointer}.wb-new-model-dialog label{display:grid;gap:6px;margin-top:13px;color:#38545d;font-size:13px;font-weight:700}.wb-new-model-dialog input,.wb-new-model-dialog select{width:100%;box-sizing:border-box;border:1px solid #cbdadd;border-radius:8px;padding:9px;background:white;color:#203d46;font:inherit}.wb-new-model-dialog .new-series{display:none}@media(max-width:640px){.wb-batch-row .product-picker{grid-column:1 / span 2}.wb-batch-row .new-model{padding:0 7px;font-size:11px}}';
   style.textContent += '.wb-product-compact-table{width:100%!important;min-width:0!important;table-layout:fixed}.wb-product-compact-table th,.wb-product-compact-table td{overflow:hidden;text-overflow:ellipsis}@media(max-width:640px){.wb-product-compact-table{font-size:11px}.wb-product-compact-table th,.wb-product-compact-table td{padding:9px 4px!important;white-space:nowrap}.wb-product-compact-table th:nth-child(1){width:16%}.wb-product-compact-table th:nth-child(2){width:42%}.wb-product-compact-table th:nth-child(3){width:23%}.wb-product-compact-table th:nth-child(4){width:19%}.wb-product-compact-table td:nth-child(2) small{display:none}.wb-product-compact-table td b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wb-product-compact-table .wb-product-actions{justify-content:flex-start;gap:6px;margin:7px 0 0;white-space:nowrap}.wb-product-compact-table .wb-product-actions button{padding:5px 8px;font-size:11px}}';
   style.textContent += '@media(max-width:640px){.wb-batch-out .wb-batch-row{grid-template-columns:minmax(0,1fr) 66px 34px!important;gap:8px}.wb-batch-out .wb-batch-row .series{grid-column:1 / -1!important;grid-row:1}.wb-batch-out .wb-batch-row .product-picker{grid-column:1!important;grid-row:2}.wb-batch-out .wb-batch-row .quantity{grid-column:2!important;grid-row:2}.wb-batch-out .wb-batch-row .remove{grid-column:3!important;grid-row:2}.wb-batch-out .wb-batch-row .note{display:none}}';
@@ -161,6 +162,26 @@ const measurementTotalText = (items, key) => {
   const total = sumMeasurements(items, key);
   return total == null ? '' : textForHtml(new Intl.NumberFormat('zh-CN', { maximumFractionDigits:6 }).format(total));
 };
+const stockMeasurementTotalText = (rows, key) => {
+  const values = rows.map(row => {
+    const unitValue = row.product?.[key];
+    return unitValue == null || String(unitValue).trim() === '' || !Number.isFinite(Number(unitValue)) ? null : Number(unitValue) * Number(row.closing || 0);
+  }).filter(value => value != null);
+  return values.length ? textForHtml(new Intl.NumberFormat('zh-CN', { maximumFractionDigits:6 }).format(values.reduce((sum, value) => sum + value, 0))) : '';
+};
+function syncUnitMeasurements(product, quantity, weightInput, volumeInput, clearMissing = false) {
+  const amount = Number(quantity);
+  for (const [key, input] of [['weight', weightInput], ['volume', volumeInput]]) {
+    const unitValue = product?.[key];
+    const available = unitValue != null && String(unitValue).trim() !== '' && Number.isFinite(Number(unitValue));
+    input.readOnly = false;
+    input.placeholder = available ? '单件值 × 数量' : '可留空';
+    const hint = input.closest('label')?.querySelector('small');
+    if (hint) hint.textContent = available ? '' : '选填';
+    if (available && Number.isFinite(amount)) input.value = String(Number((Number(unitValue) * amount).toFixed(6)));
+    else if (clearMissing) input.value = '';
+  }
+}
 function reportRows(snapshot) {
   const products = [...(snapshot.data?.products || [])];
   const movements = snapshot.data?.movements || [];
@@ -196,10 +217,9 @@ function showReportPreview(snapshot) {
       const volume = document.createElement('td'); volume.textContent = product.volume ?? '';
       row.cells[row.cells.length - 1]?.before(weight, volume);
     });
-    const productRows = rows.map(row => row.product);
-    const totalRow = document.createElement('tr');
+      const totalRow = document.createElement('tr');
     totalRow.className = 'wb-preview-total';
-    totalRow.innerHTML = `<td colspan="3">合计</td><td class="num">${rows.reduce((sum, row) => sum + row.opening, 0)}</td><td class="num">${inbound}</td><td class="num">${outbound}</td><td class="num">${stock}</td><td class="num">${measurementTotalText(productRows, 'weight')}</td><td class="num">${measurementTotalText(productRows, 'volume')}</td><td></td>`;
+    totalRow.innerHTML = `<td colspan="3">合计</td><td class="num">${rows.reduce((sum, row) => sum + row.opening, 0)}</td><td class="num">${inbound}</td><td class="num">${outbound}</td><td class="num">${stock}</td><td class="num">${stockMeasurementTotalText(rows, 'weight')}</td><td class="num">${stockMeasurementTotalText(rows, 'volume')}</td><td></td>`;
     stockTable.tBodies[0]?.append(totalRow);
   }
   const detailTable = reportTables[1];
@@ -636,8 +656,12 @@ function showProductQuickMovement(product, type) {
   const title = type === 'in' ? '商品快捷入库' : '商品快捷出库';
   const partnerLabel = type === 'in' ? '供应商（可选）' : '往来说明（可选）';
   const partnerPlaceholder = type === 'in' ? '例如：华东包装材料' : '例如：客户自提';
-  overlay.innerHTML = `<form class="wb-clear-dialog wb-product-quick-dialog" role="dialog" aria-modal="true"><h2>${title}</h2><p class="wb-product-context"><b>${textForHtml(product.category || '其他')} · ${textForHtml(product.sku || product.name)}</b><br/>客户：${textForHtml(product.customerName || '未指定客户')}；当前库存：${Number(product.stock || 0)} ${textForHtml(product.unit || '件')}</p><label>本次数量<input class="quantity" type="number" min="1" value="1" required/></label><label>本次重量（kg，可选）<input class="weight" type="number" min="0" step="any" placeholder="留空即可"/></label><label>本次体积（m³，可选）<input class="volume" type="number" min="0" step="any" placeholder="留空即可"/></label><label>${partnerLabel}<input class="partner" placeholder="${partnerPlaceholder}"/></label><label>备注（可选）<input class="note" placeholder="本次${type === 'in' ? '入库' : '出库'}说明"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对确认</button></div></form>`;
+  overlay.innerHTML = `<form class="wb-clear-dialog wb-product-quick-dialog" role="dialog" aria-modal="true"><h2>${title}</h2><p class="wb-product-context"><b>${textForHtml(product.category || '其他')} · ${textForHtml(product.sku || product.name)}</b><br/>客户：${textForHtml(product.customerName || '未指定客户')}；当前库存：${Number(product.stock || 0)} ${textForHtml(product.unit || '件')}</p><label>本次数量<input class="quantity" type="number" min="1" value="1" required/></label><label>本次总重量（kg）<small>单件值 × 数量</small><input class="weight" type="number" min="0" step="any" placeholder="可留空或手动填写"/></label><label>本次总体积（m³）<small>单件值 × 数量</small><input class="volume" type="number" min="0" step="any" placeholder="可留空或手动填写"/></label><label>${partnerLabel}<input class="partner" placeholder="${partnerPlaceholder}"/></label><label>备注（可选）<input class="note" placeholder="本次${type === 'in' ? '入库' : '出库'}说明"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对确认</button></div></form>`;
   const form = overlay.querySelector('form');
+  const quantityInput = form.querySelector('.quantity'), weightInput = form.querySelector('.weight'), volumeInput = form.querySelector('.volume');
+  const sync = () => syncUnitMeasurements(product, quantityInput.value, weightInput, volumeInput);
+  quantityInput.addEventListener('input', sync);
+  sync();
   overlay.querySelector('.cancel').addEventListener('click', () => overlay.remove());
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -655,7 +679,7 @@ function showNewModelDialog({ customer, products, initialSeries, onCreated }) {
   const overlay = document.createElement('div');
   overlay.className = 'wb-clear-overlay';
   const seriesList = [...new Set(products.filter(item => item.customerId === customer.id).map(item => item.category || '其他'))];
-  overlay.innerHTML = `<form class="wb-clear-dialog wb-new-model-dialog" role="dialog" aria-modal="true"><h2>新增型号</h2><p>客户：<b>${textForHtml(customer.name)}</b>。新增后会归入所选系列，可立即用于本次入库或出库。</p><label>商品系列<select class="series"><option value="">请选择商品系列</option>${seriesList.map(item => `<option value="${textForHtml(item)}" ${item === initialSeries ? 'selected' : ''}>${textForHtml(item)}</option>`).join('')}<option value="__new__">＋ 新增系列</option></select></label><label class="new-series">新系列名称<input placeholder="例如：挂机、柜机、配件"/></label><label>型号名称<input class="name" required placeholder="例如：ASQG12KTCB"/></label><label>型号编码（可留空）<input class="sku" placeholder="默认与型号名称一致"/></label><label>规格（可选）<input class="spec" placeholder="例如：1*1"/></label><label>重量（kg，可选）<input class="weight" type="number" min="0" step="any" placeholder="留空即可"/></label><label>体积（m³，可选）<input class="volume" type="number" min="0" step="any" placeholder="留空即可"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：确认新增</button></div></form>`;
+  overlay.innerHTML = `<form class="wb-clear-dialog wb-new-model-dialog" role="dialog" aria-modal="true"><h2>新增型号</h2><p>客户：<b>${textForHtml(customer.name)}</b>。新增后会归入所选系列，可立即用于本次入库或出库。</p><label>商品系列<select class="series"><option value="">请选择商品系列</option>${seriesList.map(item => `<option value="${textForHtml(item)}" ${item === initialSeries ? 'selected' : ''}>${textForHtml(item)}</option>`).join('')}<option value="__new__">＋ 新增系列</option></select></label><label class="new-series">新系列名称<input placeholder="例如：挂机、柜机、配件"/></label><label>型号名称<input class="name" required placeholder="例如：ASQG12KTCB"/></label><label>型号编码（可留空）<input class="sku" placeholder="默认与型号名称一致"/></label><label>规格（可选）<input class="spec" placeholder="例如：1*1"/></label><label>单件重量（kg，可选）<input class="weight" type="number" min="0" step="any" placeholder="留空即可"/></label><label>单件体积（m³，可选）<input class="volume" type="number" min="0" step="any" placeholder="留空即可"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：确认新增</button></div></form>`;
   const form = overlay.querySelector('form');
   const series = form.querySelector('.series');
   const newSeries = form.querySelector('.new-series');
@@ -686,19 +710,42 @@ async function showBatchMovementDialog(type) {
   if (!partnerData.customers.length) { window.alert('请先在“往来单位”中新建客户，再进行出入库。'); return; }
   const overlay = document.createElement('div');
   overlay.className = 'wb-clear-overlay';
-  overlay.innerHTML = `<form class="wb-clear-dialog wb-batch-dialog wb-batch-${type}" role="dialog" aria-modal="true"><h2>${type === 'in' ? '采购入库（支持多商品）' : '销售出库（支持多商品）'}</h2><p>选择客户和型号后，每行填写本次数量（件）；重量和体积填本次实际值，可留空。</p><label>库存归属客户<select class="customer"><option value="">请选择客户</option>${partnerData.customers.map(customer => `<option value="${textForHtml(customer.id)}">${textForHtml(customer.name)}</option>`).join('')}</select></label>${type === 'in' ? '<label>供应商（可选）<input class="partner" placeholder="例如：华东包装材料"/></label>' : '<label>往来说明（可选）<input class="partner" placeholder="例如：客户自提"/></label>'}<section class="wb-batch-items"><h3>商品明细</h3><div class="rows"></div><div class="wb-batch-row-actions"><button class="wb-add-line" type="button">＋ 添加商品</button>${type === 'in' ? '<button class="wb-add-model" type="button">＋ 新增型号</button>' : ''}</div></section><label>经办人<input class="operator" value="管理员"/></label><label>单据备注（可选）<input class="note" placeholder="整单备注"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对并确认</button></div></form>`;
+  overlay.innerHTML = `<form class="wb-clear-dialog wb-batch-dialog wb-batch-${type}" role="dialog" aria-modal="true"><h2>${type === 'in' ? '采购入库（支持多商品）' : '销售出库（支持多商品）'}</h2><p>每行填写数量。重量、体积按单件值和数量折算；多商品合计显示在明细下方。无单件值时可手动填写。</p><label>库存归属客户<select class="customer"><option value="">请选择客户</option>${partnerData.customers.map(customer => `<option value="${textForHtml(customer.id)}">${textForHtml(customer.name)}</option>`).join('')}</select></label>${type === 'in' ? '<label>供应商（可选）<input class="partner" placeholder="例如：华东包装材料"/></label>' : '<label>往来说明（可选）<input class="partner" placeholder="例如：客户自提"/></label>'}<section class="wb-batch-items"><h3>商品明细</h3><div class="rows"></div><p class="wb-batch-measurement-summary" aria-live="polite" hidden></p><div class="wb-batch-row-actions"><button class="wb-add-line" type="button">＋ 添加商品</button>${type === 'in' ? '<button class="wb-add-model" type="button">＋ 新增型号</button>' : ''}</div></section><label>经办人<input class="operator" value="管理员"/></label><label>单据备注（可选）<input class="note" placeholder="整单备注"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对并确认</button></div></form>`;
   const form = overlay.querySelector('form');
   if (type === 'out') form.querySelector('h2').textContent = '销售出库（支持多商品）';
   const customer = form.querySelector('.customer');
   const rows = form.querySelector('.rows');
+  const measurementSummary = form.querySelector('.wb-batch-measurement-summary');
+  const updateMeasurementSummary = () => {
+    const selectedRows = [...rows.querySelectorAll('.wb-batch-row')].filter(row => row.querySelector('.product')?.value);
+    if (selectedRows.length < 2) { measurementSummary.hidden = true; measurementSummary.textContent = ''; return; }
+    const totalFor = (selector, unit) => {
+      const values = selectedRows.map(row => row.querySelector(selector)?.value ?? '').map(value => value.trim());
+      const numeric = values.filter(value => value !== '' && Number.isFinite(Number(value))).map(Number);
+      if (!numeric.length) return '\u672a\u586b\u5199';
+      const total = new Intl.NumberFormat('zh-CN', { maximumFractionDigits:6 }).format(numeric.reduce((sum, value) => sum + value, 0));
+      return total + (numeric.length === values.length ? '' : '\uff08\u90e8\u5206\u672a\u586b\uff09') + unit;
+    };
+    measurementSummary.textContent = '\u591a\u5546\u54c1\u5408\u8ba1\uff1a\u91cd\u91cf ' + totalFor('.weight', ' kg') + ' \u00b7 \u4f53\u79ef ' + totalFor('.volume', ' m\u00b3');
+    measurementSummary.hidden = false;
+  };
   const productOptions = () => products.filter(product => product.customerId === customer.value).map(product => `<option value="${textForHtml(product.id)}">${textForHtml(product.category || '其他')} · ${textForHtml(product.sku || product.name)}｜库存 ${Number(product.stock || 0)}${textForHtml(product.unit || '件')}</option>`).join('');
   const addRow = () => {
     const row = document.createElement('div');
     row.className = 'wb-batch-row';
-    row.innerHTML = `<div class="product-picker"><select class="product" required ${customer.value ? '' : 'disabled'}><option value="">${customer.value ? '请选择型号' : '请先选择客户'}</option>${customer.value ? productOptions() : ''}</select></div><button class="remove" type="button" aria-label="删除本行">×</button><div class="wb-batch-values"><label class="wb-batch-field quantity-field"><span>本次数量（件）</span><input class="quantity" type="number" min="1" value="1" required aria-label="本次数量，单位件"/></label><label class="wb-batch-field"><span>重量（kg）<small>选填</small></span><input class="weight" type="number" min="0" step="any" placeholder="可留空" aria-label="本次重量，千克，可选"/></label><label class="wb-batch-field"><span>体积（m³）<small>选填</small></span><input class="volume" type="number" min="0" step="any" placeholder="可留空" aria-label="本次体积，立方米，可选"/></label></div><input class="note" placeholder="本行备注（可选）"/>`;
+    row.innerHTML = `<div class="product-picker"><select class="product" required ${customer.value ? '' : 'disabled'}><option value="">${customer.value ? '请选择型号' : '请先选择客户'}</option>${customer.value ? productOptions() : ''}</select></div><button class="remove" type="button" aria-label="删除本行">×</button><div class="wb-batch-values"><label class="wb-batch-field quantity-field"><span>本次数量（件）</span><input class="quantity" type="number" min="1" value="1" required aria-label="本次数量，单位件"/></label><label class="wb-batch-field"><span>总重量（kg）<small class="measurement-hint">选填</small></span><input class="weight" type="number" min="0" step="any" placeholder="可留空" aria-label="本次总重量，千克，可选"/></label><label class="wb-batch-field"><span>总体积（m³）<small class="measurement-hint">选填</small></span><input class="volume" type="number" min="0" step="any" placeholder="可留空" aria-label="本次总体积，立方米，可选"/></label></div><input class="note" placeholder="本行备注（可选）"/>`;
     const product = row.querySelector('.product');
-    row.querySelector('.remove').addEventListener('click', () => { if (rows.children.length > 1) row.remove(); });
+    const quantity = row.querySelector('.quantity'), weight = row.querySelector('.weight'), volume = row.querySelector('.volume');
+    const sync = clearMissing => syncUnitMeasurements(products.find(item => item.id === product.value), quantity.value, weight, volume, clearMissing);
+    product.addEventListener('change', () => { sync(true); updateMeasurementSummary(); });
+    quantity.addEventListener('input', () => { sync(false); updateMeasurementSummary(); });
+    weight.addEventListener('input', updateMeasurementSummary);
+    volume.addEventListener('input', updateMeasurementSummary);
+    row.querySelector('.remove').addEventListener('click', () => { if (rows.children.length > 1) { row.remove(); updateMeasurementSummary(); } });
     rows.append(row);
+    row.syncUnitMeasurements = sync;
+    sync(true);
+    updateMeasurementSummary();
     return row;
   };
   customer.addEventListener('change', () => { rows.innerHTML = ''; addRow(); });
@@ -713,6 +760,8 @@ async function showBatchMovementDialog(type) {
       select.disabled = false;
       select.innerHTML = `<option value="">请选择型号</option>${productOptions()}`;
       select.value = created.id;
+      target.syncUnitMeasurements?.(true);
+      updateMeasurementSummary();
     }});
   });
   form.querySelector('.cancel').addEventListener('click', () => overlay.remove());
@@ -779,6 +828,12 @@ function showAlertRestockDialog(product) {
   overlay.className = 'wb-clear-overlay';
   overlay.innerHTML = `<form class="wb-clear-dialog wb-product-quick-dialog" role="dialog" aria-modal="true"><h2>预警商品快速入库</h2><p><b>${textForHtml(product.category || '其他')} · ${textForHtml(product.sku || product.name)}</b><br/>当前库存 ${Number(product.stock || 0)} ${textForHtml(product.unit || '件')}，安全库存 ${Number(product.safeStock || 0)} ${textForHtml(product.unit || '件')}。</p><label>本次入库数量<input class="quantity" type="number" min="1" value="${suggested}" required/></label><label>本次重量（kg，可选）<input class="weight" type="number" min="0" step="any" placeholder="留空即可"/></label><label>本次体积（m³，可选）<input class="volume" type="number" min="0" step="any" placeholder="留空即可"/></label><div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对确认</button></div></form>`;
   const form = overlay.querySelector('form');
+  const quantityInput = form.querySelector('.quantity'), weightInput = form.querySelector('.weight'), volumeInput = form.querySelector('.volume');
+  weightInput.closest('label').childNodes[0].textContent = '本次总重量（kg）';
+  volumeInput.closest('label').childNodes[0].textContent = '本次总体积（m³）';
+  const sync = () => syncUnitMeasurements(product, quantityInput.value, weightInput, volumeInput);
+  quantityInput.addEventListener('input', sync);
+  sync();
   overlay.querySelector('.cancel').addEventListener('click', () => overlay.remove());
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -873,6 +928,56 @@ function installCustomerProductFilter() {
   }).finally(() => { loadingCustomerFilter = false; });
 }
 
+function showProductEditDialog(product) {
+  const overlay = document.createElement('div');
+  overlay.className = 'wb-clear-overlay';
+  overlay.innerHTML =
+    '<form class="wb-clear-dialog wb-product-edit-dialog" role="dialog" aria-modal="true">' +
+    '<h2>编辑商品和库存</h2>' +
+    '<p class="wb-product-context">客户：' + textForHtml(product.customerName || '未指定客户') + '。重量、体积按单件填写；改动库存会自动生成调整流水。</p>' +
+    '<label>商品系列<input name="category" required value="' + textForHtml(product.category || '') + '"/></label>' +
+    '<label>型号名称<input name="name" required value="' + textForHtml(product.name || '') + '"/></label>' +
+    '<label>型号编码<input name="sku" required value="' + textForHtml(product.sku || '') + '"/></label>' +
+    '<label>单件重量（kg，可留空）<input name="weight" type="number" min="0" step="any" value="' + textForHtml(product.weight ?? '') + '"/></label>' +
+    '<label>单件体积（m³，可留空）<input name="volume" type="number" min="0" step="any" value="' + textForHtml(product.volume ?? '') + '"/></label>' +
+    '<label>当前库存<input name="stock" type="number" min="0" step="any" required value="' + Number(product.stock || 0) + '"/></label>' +
+    '<div class="wb-clear-actions"><button class="cancel" type="button">取消</button><button class="confirm" type="submit">下一步：核对修改</button></div></form>';
+  const form = overlay.querySelector('form');
+  overlay.querySelector('.cancel').addEventListener('click', () => overlay.remove());
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const stock = Number(values.stock);
+    if (!Number.isFinite(stock) || stock < 0) { window.alert('库存必须是大于或等于 0 的数字。'); return; }
+    const payload = { ...product, category:values.category.trim(), name:values.name.trim(), sku:values.sku.trim(), weight:values.weight, volume:values.volume, stock, customerId:product.customerId };
+    if (!payload.category || !payload.name || !payload.sku) { window.alert('请填写商品系列、型号名称和型号编码。'); return; }
+    const confirmation = document.createElement('div');
+    confirmation.className = 'wb-clear-overlay';
+    const oldStock = Number(product.stock || 0);
+    const delta = stock - oldStock;
+    const movementText = delta === 0 ? '库存数量不变' : '库存将' + (delta > 0 ? '增加 ' : '减少 ') + Math.abs(delta) + ' 件，并记录一条调整流水';
+    confirmation.innerHTML =
+      '<section class="wb-clear-dialog" role="dialog" aria-modal="true"><h2>确认保存商品修改？</h2>' +
+      '<p>' + textForHtml(product.category || '其他') + ' · ' + textForHtml(product.sku || product.name) + ' 将修改为 ' + textForHtml(payload.category) + ' · ' + textForHtml(payload.sku) + '。</p>' +
+      '<p>库存：' + oldStock + ' → ' + stock + ' 件；' + movementText + '。重量/体积将保存为单件值。</p>' +
+      '<div class="wb-clear-actions"><button class="cancel" type="button">返回修改</button><button class="confirm" type="button">确认保存</button></div></section>';
+    confirmation.querySelector('.cancel').addEventListener('click', () => confirmation.remove());
+    confirmation.querySelector('.confirm').addEventListener('click', async event => {
+      const button = event.currentTarget;
+      button.disabled = true; button.textContent = '保存中…';
+      try {
+        await createLocalApi()('/products/' + encodeURIComponent(product.id), { method:'PUT', body:JSON.stringify(payload) });
+        confirmation.remove(); overlay.remove(); location.reload();
+      } catch (error) {
+        window.alert(error.message || '商品修改失败，请重试。');
+        button.disabled = false; button.textContent = '确认保存';
+      }
+    });
+    document.body.append(confirmation);
+  });
+  document.body.append(overlay);
+}
+
 function installProductQuickActions() {
   const table = document.querySelector('.table-panel table');
   const head = document.querySelector('.table-panel .table-head');
@@ -887,15 +992,16 @@ function installProductQuickActions() {
       if (!product) return;
       if (!row.dataset.compactProduct) {
         row.dataset.compactProduct = 'true';
-        const metrics = [product.weight !== '' && product.weight != null ? `重量 ${measurementText(product.weight)} kg` : '', product.volume !== '' && product.volume != null ? `体积 ${measurementText(product.volume)} m³` : ''].filter(Boolean).join(' · ');
+        const metrics = [product.weight !== '' && product.weight != null ? `单件重量 ${measurementText(product.weight)} kg` : '', product.volume !== '' && product.volume != null ? `单件体积 ${measurementText(product.volume)} m³` : ''].filter(Boolean).join(' · ');
         row.innerHTML = `<td>${textForHtml(product.category || '其他')}</td><td><b>${textForHtml(product.sku || product.name)}</b><small>${textForHtml(product.spec || '无规格')}</small><small class="wb-product-measurements">${metrics}</small></td><td>${textForHtml(product.customerName || '待指定')}</td><td><b>${Number(product.stock || 0)}</b> ${textForHtml(product.unit || '件')}</td>`;
       }
       if (row.querySelector('.wb-product-actions')) return;
       const actions = document.createElement('div');
       actions.className = 'wb-product-actions';
-      actions.innerHTML = '<button class="in" type="button">入库</button><button class="out" type="button">出库</button>';
+      actions.innerHTML = '<button class="in" type="button">入库</button><button class="out" type="button">出库</button><button class="edit" type="button">编辑</button>';
       actions.querySelector('.in').addEventListener('click', () => showProductQuickMovement(product, 'in'));
       actions.querySelector('.out').addEventListener('click', () => showProductQuickMovement(product, 'out'));
+      actions.querySelector('.edit').addEventListener('click', () => showProductEditDialog(product));
       row.cells[1]?.append(actions);
     });
   });
@@ -1097,7 +1203,7 @@ async function showMovementEditDialog(movement) {
   const form = overlay.querySelector('form');
   const measurements = document.createElement('div');
   measurements.className = 'wb-movement-measurements wb-edit-measurements';
-  measurements.innerHTML = `<label>重量（kg，可选）<input name="weight" type="number" min="0" step="any" value="${textForHtml(movement.weight ?? '')}"/></label><label>体积（m³，可选）<input name="volume" type="number" min="0" step="any" value="${textForHtml(movement.volume ?? '')}"/></label>`;
+  measurements.innerHTML = `<label>本次总重量（kg）<small class="measurement-hint">按数量折算</small><input name="weight" type="number" min="0" step="any" value="${textForHtml(movement.weight ?? '')}"/></label><label>本次总体积（m³）<small class="measurement-hint">按数量折算</small><input name="volume" type="number" min="0" step="any" value="${textForHtml(movement.volume ?? '')}"/></label>`;
   form.elements.quantity.closest('label').after(measurements);
   const productSelect = form.elements.productId;
   const renderProducts = selectedId => {
@@ -1105,7 +1211,11 @@ async function showMovementEditDialog(movement) {
     productSelect.innerHTML = products.filter(product => product.customerId === customerId).map(product => `<option value="${textForHtml(product.id)}" ${product.id === selectedId ? 'selected' : ''}>${textForHtml(product.name)}（库存 ${Number(product.stock)}${textForHtml(product.unit)}）</option>`).join('');
   };
   renderProducts(movement.productId);
-  form.elements.customerId.addEventListener('change', () => renderProducts(''));
+  const weightInput = form.elements.weight, volumeInput = form.elements.volume, quantityInput = form.elements.quantity;
+  const syncMeasurements = clearMissing => syncUnitMeasurements(products.find(item => item.id === productSelect.value), quantityInput.value, weightInput, volumeInput, clearMissing);
+  productSelect.addEventListener('change', () => syncMeasurements(true));
+  quantityInput.addEventListener('input', () => syncMeasurements(false));
+  form.elements.customerId.addEventListener('change', () => { renderProducts(''); syncMeasurements(true); });
   form.querySelector('.cancel').addEventListener('click', () => overlay.remove());
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -1114,7 +1224,7 @@ async function showMovementEditDialog(movement) {
     if (!customer || !values.productId) { window.alert('请选择客户和商品。'); return; }
     const payload = { ...values, quantity:Number(values.quantity), price:values.price === '' ? undefined : Number(values.price), createdAt:values.createdAt ? values.createdAt.replace('T', ' ') : movement.createdAt };
     overlay.remove();
-    showBatchConfirm({ type:payload.type, customerName:customer.name, items:[{ productId:payload.productId, quantity:payload.quantity }] }, () => createLocalApi().updateMovement(movement.id, payload));
+    showBatchConfirm({ type:payload.type, customerName:customer.name, items:[{ productId:payload.productId, quantity:payload.quantity, weight:payload.weight, volume:payload.volume }] }, () => createLocalApi().updateMovement(movement.id, payload));
   });
   document.body.append(overlay);
 }
@@ -1269,12 +1379,20 @@ function installMovementMeasurementInputs() {
   if (!quantityLabel) return;
   const fields = document.createElement('div');
   fields.className = 'wb-movement-measurements';
-  fields.innerHTML = '<label>本次重量（kg，可选）<input type="number" min="0" step="any" placeholder="留空即可"/></label><label>本次体积（m³，可选）<input type="number" min="0" step="any" placeholder="留空即可"/></label>';
+  fields.innerHTML = '<label>本次总重量（kg）<small class="measurement-hint">选填</small><input type="number" min="0" step="any" placeholder="可留空或手动填写"/></label><label>本次总体积（m³）<small class="measurement-hint">选填</small><input type="number" min="0" step="any" placeholder="可留空或手动填写"/></label>';
   quantityLabel.after(fields);
   const [weight, volume] = fields.querySelectorAll('input');
+  const productLabel = [...modal.querySelectorAll('label')].find(item => item.textContent.trim().startsWith('型号'));
+  const productSelect = productLabel?.querySelector('select');
+  const quantityInput = quantityLabel.querySelector('input');
   const emit = () => window.dispatchEvent(new CustomEvent('wareboss:movement-form', { detail:{ weight:weight.value, volume:volume.value } }));
+  const productsPromise = createLocalApi()('/products').catch(error => { window.console?.warn('Failed to load product measurements', error); return []; });
+  const sync = clearMissing => { productsPromise.then(products => { syncUnitMeasurements(products.find(item => item.id === productSelect?.value), quantityInput.value, weight, volume, clearMissing); emit(); }); };
+  productSelect?.addEventListener('change', () => sync(true));
+  quantityInput.addEventListener('input', () => sync(false));
   weight.addEventListener('input', emit);
   volume.addEventListener('input', emit);
+  sync(true);
 }
 
 function installProductSeriesSuggestions() {
@@ -1297,9 +1415,9 @@ function installProductSeriesSuggestions() {
   modelSelectLabel.innerHTML = '型号（选择或新增）<select disabled><option value="">请先选择商品系列</option></select><small class="wb-series-hint">选择已有型号可进入编辑；选择“新增型号”后填写下方资料。</small>';
   modelLabel?.before(seriesLabel, modelSelectLabel);
   const weightLabel = document.createElement('label');
-  weightLabel.innerHTML = '重量（kg，可选）<input type="number" min="0" step="any" placeholder="留空即可"/>';
+  weightLabel.innerHTML = '单件重量（kg，可选）<input type="number" min="0" step="any" placeholder="留空即可"/>';
   const volumeLabel = document.createElement('label');
-  volumeLabel.innerHTML = '体积（m³，可选）<input type="number" min="0" step="any" placeholder="留空即可"/>';
+  volumeLabel.innerHTML = '单件体积（m³，可选）<input type="number" min="0" step="any" placeholder="留空即可"/>';
   specLabel?.after(weightLabel, volumeLabel);
   const select = seriesLabel.querySelector('select');
   const modelSelect = modelSelectLabel.querySelector('select');

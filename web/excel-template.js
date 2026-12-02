@@ -18,6 +18,14 @@ const sumOptionalMeasurements = (items, key) => {
   const values = items.map(item => item[key]).filter(value => value != null && String(value).trim() !== '' && Number.isFinite(Number(value))).map(Number);
   return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
 };
+const sumStockMeasurements = (items, key) => {
+  const values = items.map(item => {
+    const unitValue = item[key];
+    return unitValue == null || String(unitValue).trim() === '' || !Number.isFinite(Number(unitValue)) ? null : Number(unitValue) * Number(item.stock || 0);
+  }).filter(value => value != null);
+  return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+};
+const measurementForQuantity = (unitValue, quantity) => unitValue == null || String(unitValue).trim() === '' || !Number.isFinite(Number(unitValue)) ? '' : Number((Number(unitValue) * Number(quantity || 0)).toFixed(6));
 
 function periodFromSheet(sheet, fallback) {
   const title = asText(sheet.A1?.v);
@@ -47,9 +55,11 @@ function parseDetailSheet(workbook, products, flowTotals, errors) {
     if (!type || !product || !Number.isFinite(quantity) || quantity <= 0 || ids.has(id)) { errors.push(`明细第 ${rowNumber} 行：单据、业务类型、商品或数量无效。`); return; }
     ids.add(id);
     const optionalCellNumber = index => { if (index < 0 || row[index] == null || asText(row[index]) === '') return ''; const value = asNumber(row[index]); return Number.isFinite(value) && value >= 0 ? value : NaN; };
-    const weight = optionalCellNumber(weightIndex), volume = optionalCellNumber(volumeIndex);
+    const enteredWeight = optionalCellNumber(weightIndex), enteredVolume = optionalCellNumber(volumeIndex);
+    const weight = enteredWeight === '' ? measurementForQuantity(product.weight, quantity) : enteredWeight;
+    const volume = enteredVolume === '' ? measurementForQuantity(product.volume, quantity) : enteredVolume;
     if (Number.isNaN(weight) || Number.isNaN(volume)) { errors.push(`明细第 ${rowNumber} 行：重量和体积必须为空或不小于 0 的数字。`); return; }
-    details.push({ id, type, productId:product.id, productName:product.name, quantity, weight, volume, amount:0, partner:asText(row[6]) || '未填写', operator:asText(row[7]) || 'Excel 导入', createdAt:asText(row[8]) || 'Excel 明细导入', note:asText(row[9]) });
+    details.push({ id, type, productId:product.id, productName:product.name, productCategory:product.category, productSku:product.sku, productSpec:product.spec, quantity, weight, volume, amount:0, partner:asText(row[6]) || '未填写', operator:asText(row[7]) || 'Excel 导入', createdAt:asText(row[8]) || 'Excel 明细导入', note:asText(row[9]) });
   });
   products.forEach(product => {
     const expected = flowTotals.get(product.id) || { inbound:0, outbound:0 };
@@ -100,8 +110,8 @@ export function parseMonthlyReport(buffer) {
     products.push({ id:productId, name, sku, category:series || '未分组', spec, unit:'件', openingStock:opening, stock:closing, weight, volume, safeStock:0, cost:0, price:0, location:'', remark:indexes.remark < 0 ? '' : asText(row[indexes.remark]) });
     flowTotals.set(productId, { inbound, outbound });
     const period = periodFromSheet(found.sheet, found.name);
-    if (inbound) summarizedMovements.push({ id:`RK-EXCEL-${String(index + 1).padStart(4, '0')}`, type:'in', productId, productName:name, quantity:inbound, amount:0, partner:'Excel 月报导入', operator:'Excel 导入', createdAt:period, note:`模板导入：${period}` });
-    if (outbound) summarizedMovements.push({ id:`CK-EXCEL-${String(index + 1).padStart(4, '0')}`, type:'out', productId, productName:name, quantity:outbound, amount:0, partner:'Excel 月报导入', operator:'Excel 导入', createdAt:period, note:`模板导入：${period}` });
+    if (inbound) summarizedMovements.push({ id:`RK-EXCEL-${String(index + 1).padStart(4, '0')}`, type:'in', productId, productName:name, productCategory:series || '未分组', productSku:sku, productSpec:spec, quantity:inbound, weight:measurementForQuantity(weight, inbound), volume:measurementForQuantity(volume, inbound), amount:0, partner:'Excel 月报导入', operator:'Excel 导入', createdAt:period, note:`模板导入：${period}` });
+    if (outbound) summarizedMovements.push({ id:`CK-EXCEL-${String(index + 1).padStart(4, '0')}`, type:'out', productId, productName:name, productCategory:series || '未分组', productSku:sku, productSpec:spec, quantity:outbound, weight:measurementForQuantity(weight, outbound), volume:measurementForQuantity(volume, outbound), amount:0, partner:'Excel 月报导入', operator:'Excel 导入', createdAt:period, note:`模板导入：${period}` });
   });
   const detailedMovements = parseDetailSheet(workbook, products, flowTotals, errors);
   const movements = detailedMovements === null ? summarizedMovements : detailedMovements;
@@ -169,15 +179,15 @@ export function createMonthlyReport(data, options = {}) {
     if (row - first > 1) ws['!merges'].push(XLSX.utils.decode_range(`A${first}:A${row - 1}`));
     const subtotalRow = row;
     subtotalRows.push(subtotalRow);
-    const seriesWeight = sumOptionalMeasurements(items, 'weight'), seriesVolume = sumOptionalMeasurements(items, 'volume');
+    const seriesWeight = sumStockMeasurements(items, 'weight'), seriesVolume = sumStockMeasurements(items, 'volume');
     Object.assign(ws, cell(`A${row}`, '小计', subtotalStyle), cell(`D${row}`, 0, subtotalStyle), cell(`E${row}`, 0, subtotalStyle), cell(`F${row}`, 0, subtotalStyle), cell(`G${row}`, 0, subtotalStyle), cell(`H${row}`, seriesWeight ?? '', subtotalStyle), cell(`I${row}`, seriesVolume ?? '', subtotalStyle));
     ['D','E','F','G'].forEach(letter => { ws[`${letter}${row}`] = { t:'n', f:`SUM(${letter}${first}:${letter}${row - 1})`, s:subtotalStyle }; });
-    if (seriesWeight !== null) ws[`H${row}`] = { t:'n', v:seriesWeight, f:`SUM(H${first}:H${row - 1})`, s:subtotalStyle };
-    if (seriesVolume !== null) ws[`I${row}`] = { t:'n', v:seriesVolume, f:`SUM(I${first}:I${row - 1})`, s:subtotalStyle };
+    if (seriesWeight !== null) ws[`H${row}`] = { t:'n', v:seriesWeight, f:`SUMPRODUCT(H${first}:H${row - 1},G${first}:G${row - 1})`, s:subtotalStyle };
+    if (seriesVolume !== null) ws[`I${row}`] = { t:'n', v:seriesVolume, f:`SUMPRODUCT(I${first}:I${row - 1},G${first}:G${row - 1})`, s:subtotalStyle };
     ws['!merges'].push(XLSX.utils.decode_range(`A${row}:C${row}`));
     row += 1;
   }
-  const totalWeight = sumOptionalMeasurements(products, 'weight'), totalVolume = sumOptionalMeasurements(products, 'volume');
+  const totalWeight = sumStockMeasurements(products, 'weight'), totalVolume = sumStockMeasurements(products, 'volume');
   Object.assign(ws, cell(`A${row}`, '合计', totalStyle), cell(`D${row}`, 0, totalStyle), cell(`E${row}`, 0, totalStyle), cell(`F${row}`, 0, totalStyle), cell(`G${row}`, 0, totalStyle), cell(`H${row}`, totalWeight ?? '', totalStyle), cell(`I${row}`, totalVolume ?? '', totalStyle));
   ['D','E','F','G'].forEach(letter => { ws[`${letter}${row}`] = { t:'n', f:subtotalRows.length ? subtotalRows.map(item => `${letter}${item}`).join('+') : '0', s:totalStyle }; });
   if (totalWeight !== null) ws[`H${row}`] = { t:'n', v:totalWeight, f:subtotalRows.length ? `SUM(${subtotalRows.map(item => `H${item}`).join(',')})` : '0', s:totalStyle };
@@ -192,7 +202,7 @@ export function createMonthlyReport(data, options = {}) {
   const productById = new Map(products.map(product => [product.id, product]));
   const detailRows = [['出入库明细'], DETAIL_HEADERS, ...movements.map(item => {
     const product = productById.get(item.productId) || {};
-    return [item.id || '', item.type === 'in' ? '入库' : '出库', product.category || '', product.sku || item.productName || '', product.spec || '', Number(item.quantity || 0), item.partner || '', item.operator || '', item.createdAt || '', item.note || '', item.weight ?? '', item.volume ?? ''];
+    return [item.id || '', item.type === 'in' ? '入库' : '出库', item.productCategory || product.category || '', item.productSku || item.productName || product.sku || '', item.productSpec || product.spec || '', Number(item.quantity || 0), item.partner || '', item.operator || '', item.createdAt || '', item.note || '', item.weight ?? '', item.volume ?? ''];
   }), ...['in','out'].map(type => {
     const items = movements.filter(item => item.type === type);
     return [type === 'in' ? '入库合计' : '出库合计', '', '', '', '', items.reduce((sum, item) => sum + Number(item.quantity || 0), 0), '', '', '', '', sumOptionalMeasurements(items, 'weight') ?? '', sumOptionalMeasurements(items, 'volume') ?? ''];

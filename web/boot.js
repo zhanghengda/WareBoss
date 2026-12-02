@@ -11,7 +11,7 @@ window.addEventListener('error', event => showBootError(event.error || event.mes
 window.addEventListener('unhandledrejection', event => showBootError(event.reason));
 window.addEventListener('wareboss:boot-error', event => showBootError(event.detail));
 
-import('./app.js?v=20261130.47').catch(showBootError);
+import('./app.js?v=20261202.52').catch(showBootError);
 
 setTimeout(() => {
   if (appRoot && !appRoot.querySelector('.shell')) showBootError('页面加载超过 20 秒，前端界面仍未完成启动。请检查网络后重新加载；本机数据没有被删除。');

@@ -1,6 +1,6 @@
 import { createApp as createVueApp, ref, computed, onMounted } from './vendor/vue.js';
-import { createLocalApi } from './local-store.js?v=20261105.46';
-import { installLocalShell } from './local-shell.js?v=20261130.47';
+import { createLocalApi } from './local-store.js?v=20261202.52';
+import { installLocalShell } from './local-shell.js?v=20261202.52';
 
 const createApp = options => {
   const app = createVueApp(options);
